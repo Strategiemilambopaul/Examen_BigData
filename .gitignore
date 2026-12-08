@@ -1,0 +1,52 @@
+# Secrets & credentials — NEVER commit
+.env
+*.env.local
+keys/*
+!keys/.gitkeep
+!keys/README.md
+*.json
+!package.json
+!package-lock.json
+!**/schema.json
+
+# Terraform
+terraform/.terraform/
+terraform/terraform.tfstate
+terraform/terraform.tfstate.*
+terraform/terraform.tfvars
+terraform/crash.log
+*.tfplan
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+
+# dbt
+dbt/target/
+dbt/dbt_packages/
+dbt/logs/
+dbt/profiles.yml
+dbt/.user.yml
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Data artifacts (local)
+data/
+*.csv
+*.parquet
+_tmp_*
+
+# Kestra plugin JARs (téléchargés localement, trop volumineux pour Git)
+kestra-plugins/*.jar
+
+# Streamlit
+.streamlit/secrets.toml
