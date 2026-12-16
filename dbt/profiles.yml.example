@@ -1,0 +1,13 @@
+rdc_energy:
+  target: prod
+  outputs:
+    prod:
+      type: bigquery
+      method: service-account
+      project: project-0b3bad03-dba0-4bba-ac3
+      dataset: rdc_energy_dbt
+      location: EU
+      keyfile: ../keys/sa-bigdata.json
+      threads: 4
+      timeout_seconds: 300
+      priority: interactive

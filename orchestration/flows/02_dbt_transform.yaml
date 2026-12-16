@@ -1,0 +1,51 @@
+id: 02_dbt_transform
+namespace: rdc.energy
+description: |
+  Exécute dbt deps + dbt build sur BigQuery (staging → dimensions → faits + tests).
+
+inputs:
+  - id: dbt_command
+    type: SELECT
+    defaults: dbt build
+    values:
+      - dbt build
+      - dbt run
+      - dbt test
+      - dbt debug
+
+tasks:
+  - id: dbt_build
+    type: io.kestra.plugin.dbt.cli.DbtCLI
+    retry:
+      type: constant
+      interval: PT15S
+      maxAttempt: 2
+    containerImage: ghcr.io/kestra-io/dbt-bigquery:latest
+    taskRunner:
+      type: io.kestra.plugin.scripts.runner.docker.Docker
+    namespaceFiles:
+      enabled: true
+    inputFiles:
+      sa.json: "{{ kv('GCP_CREDS') }}"
+    env:
+      GCP_PROJECT_ID: "{{ kv('GCP_PROJECT_ID') }}"
+      GCP_BQ_DATASET_RAW: "{{ kv('GCP_DATASET_RAW') }}"
+      DBT_DATASET: "{{ kv('GCP_DATASET_DBT') }}"
+      DBT_RAW_DATASET: "{{ kv('GCP_DATASET_RAW') }}"
+    commands:
+      - dbt deps
+      - "{{ inputs.dbt_command }}"
+    profiles: |
+      rdc_energy:
+        target: prod
+        outputs:
+          prod:
+            type: bigquery
+            method: service-account
+            project: "{{ kv('GCP_PROJECT_ID') }}"
+            dataset: "{{ kv('GCP_DATASET_DBT') }}"
+            location: "{{ kv('GCP_LOCATION') }}"
+            keyfile: sa.json
+            threads: 4
+            timeout_seconds: 300
+            priority: interactive

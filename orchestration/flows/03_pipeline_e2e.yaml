@@ -1,0 +1,28 @@
+id: 03_pipeline_e2e
+namespace: rdc.energy
+description: |
+  DAG bout-en-bout : ingestion OWID → Data Lake → BigQuery → dbt build/test.
+  Point d'entrée principal pour la démonstration Capstone.
+
+tasks:
+  - id: ingest
+    type: io.kestra.plugin.core.flow.Subflow
+    namespace: rdc.energy
+    flowId: 01_ingest_owid_energy
+    wait: true
+    transmitFailed: true
+
+  - id: transform
+    type: io.kestra.plugin.core.flow.Subflow
+    namespace: rdc.energy
+    flowId: 02_dbt_transform
+    wait: true
+    transmitFailed: true
+    inputs:
+      dbt_command: dbt build
+
+triggers:
+  - id: weekly
+    type: io.kestra.plugin.core.trigger.Schedule
+    cron: "0 7 * * 1"
+    disabled: true

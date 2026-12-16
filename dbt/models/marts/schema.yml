@@ -1,0 +1,82 @@
+version: 2
+
+models:
+  - name: dim_country
+    description: Dimension pays (ISO3) avec flags Afrique / RDC / pairs
+    columns:
+      - name: country_code
+        tests:
+          - unique
+          - not_null
+      - name: country_name
+        tests:
+          - not_null
+
+  - name: dim_date
+    description: Dimension temporelle annuelle
+    columns:
+      - name: date_year
+        tests:
+          - unique
+          - not_null
+
+  - name: dim_energy_source
+    description: Dimension des sources de production électrique
+    columns:
+      - name: energy_source
+        tests:
+          - unique
+          - not_null
+      - name: source_family
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Fossil', 'Renewable', 'Low-carbon']
+
+  - name: fact_energy_yearly
+    description: |
+      Table de faits annuelle (pays × année) — KPIs énergie.
+      Partitionnée par year, clusterisée par country_code et is_rdc.
+    columns:
+      - name: energy_sk
+        tests:
+          - unique
+          - not_null
+      - name: country_code
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_country')
+                field: country_code
+      - name: year
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_year
+
+  - name: fact_electricity_mix
+    description: |
+      Mix électrique en format long (pays × année × source).
+      Partition year + cluster country_code / energy_source.
+    columns:
+      - name: mix_sk
+        tests:
+          - unique
+          - not_null
+      - name: energy_source
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_energy_source')
+                field: energy_source
+      - name: country_code
+        tests:
+          - relationships:
+              arguments:
+                to: ref('dim_country')
+                field: country_code

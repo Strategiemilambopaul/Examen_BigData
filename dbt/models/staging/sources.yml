@@ -1,0 +1,27 @@
+version: 2
+
+sources:
+  - name: raw
+    description: Données brutes OWID Energy chargées depuis GCS vers BigQuery
+    database: "{{ env_var('GCP_PROJECT_ID', 'project-0b3bad03-dba0-4bba-ac3') }}"
+    schema: "{{ env_var('GCP_BQ_DATASET_RAW', 'rdc_energy_raw') }}"
+    tables:
+      - name: owid_energy
+        description: |
+          Snapshot OWID Energy (pays × année) avec indicateurs de production
+          électrique, mix énergétique et émissions GES.
+        columns:
+          - name: country
+            description: Nom du pays / entité géographique
+          - name: year
+            description: Année de observation
+          - name: iso_code
+            description: Code ISO alpha-3
+          - name: electricity_generation
+            description: Production électrique totale (TWh)
+          - name: renewables_share_elec
+            description: Part des renouvelables dans l'électricité (%)
+          - name: fossil_share_elec
+            description: Part des fossiles dans l'électricité (%)
+          - name: greenhouse_gas_emissions
+            description: Émissions de gaz à effet de serre liées à l'énergie
