@@ -1,0 +1,6 @@
+# Dépendances globales du Capstone (ingest + dashboard)
+-r orchestration/scripts/requirements.txt
+-r dashboard/requirements.txt
+python-dotenv>=1.0.0
+dbt-core>=1.8.0,<1.11.0
+dbt-bigquery>=1.8.0,<1.10.0

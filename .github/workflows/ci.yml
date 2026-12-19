@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  dbt-parse:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dbt
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dbt-bigquery
+        run: pip install "dbt-bigquery>=1.7,<1.10"
+      - name: dbt deps
+        run: |
+          cp profiles.yml.example profiles.yml
+          dbt deps --profiles-dir .
+      - name: dbt parse
+        env:
+          GCP_PROJECT_ID: project-0b3bad03-dba0-4bba-ac3
+          GCP_BQ_DATASET_RAW: rdc_energy_raw
+        run: dbt parse --profiles-dir .
