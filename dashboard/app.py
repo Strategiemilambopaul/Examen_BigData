@@ -82,9 +82,16 @@ def get_client() -> bigquery.Client:
     return bigquery.Client(project=PROJECT)
 
 
+# Délais maximum : évite un chargement infini si BigQuery est injoignable
+BQ_RETRY = bigquery.DEFAULT_RETRY.with_deadline(30)
+BQ_TIMEOUT_S = 60
+BQ_ERROR: str | None = None
+
+
 @st.cache_data(ttl=600)
 def run_query(sql: str) -> pd.DataFrame:
-    job = get_client().query(sql, location="EU")
+    job = get_client().query(sql, location="EU", retry=BQ_RETRY, timeout=BQ_TIMEOUT_S)
+    job.result(timeout=BQ_TIMEOUT_S, retry=BQ_RETRY)
     return job.to_dataframe(create_bqstorage_client=False)
 
 
@@ -102,13 +109,15 @@ def load_local_parquet() -> pd.DataFrame | None:
 
 
 def bigquery_ready() -> bool:
+    global BQ_ERROR
     has_local_key = Path(os.environ.get("GOOGLE_APPLICATION_CREDENTIALS", "")).exists()
     if not (SA_INFO or has_local_key):
         return False
     try:
         run_query(f"select 1 as ok from {fq('fact_energy_yearly')} limit 1")
         return True
-    except Exception:
+    except Exception as exc:  # affiché dans la page pour faciliter le diagnostic
+        BQ_ERROR = f"{type(exc).__name__}: {str(exc)[:300]}"
         return False
 
 
@@ -189,6 +198,8 @@ elif local_df is not None:
     )
     countries_df = countries_from_local(local_df)
 else:
+    if BQ_ERROR:
+        st.error(f"Connexion BigQuery impossible — {BQ_ERROR}")
     st.error(
         "Aucune source de données. Lancez d'abord l'ingestion "
         "(`python orchestration/scripts/ingest_owid_energy.py --output data/owid_energy.parquet`) "
