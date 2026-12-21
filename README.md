@@ -29,6 +29,8 @@ Titulaire du cours : **Professeur Mukenze N.J.**
 ![Streamlit](https://img.shields.io/badge/BI-Streamlit-FF4B4B?logo=streamlit&logoColor=white)
 ![CI](https://img.shields.io/badge/CI-GitHub_Actions-2088FF?logo=githubactions&logoColor=white)
 
+### 📊 [Accéder au dashboard en ligne](https://examenbigdata-nedu8nv5ins9xt59vkpcq6.streamlit.app/)
+
 </div>
 
 ---
@@ -375,7 +377,9 @@ Code source : [`dashboard/app.py`](dashboard/app.py) (Streamlit + Plotly).
 
 **Source de données :** les marts dbt dans BigQuery, avec un repli automatique sur le Parquet local (`data/owid_energy.parquet`) si BigQuery n'est pas joignable.
 
-**Lancement :**
+**Dashboard en ligne :** <https://examenbigdata-nedu8nv5ins9xt59vkpcq6.streamlit.app/>
+
+**Lancement local :**
 
 ```bash
 make dashboard
@@ -384,6 +388,28 @@ streamlit run dashboard/app.py
 ```
 
 Ouvrir ensuite <http://localhost:8501>.
+
+### 10.1 Déploiement public sur Streamlit Community Cloud
+
+Le dashboard lit ses identifiants BigQuery de deux façons :
+
+- **en local**, depuis `GOOGLE_APPLICATION_CREDENTIALS` (`.env` → `keys/sa-bigdata.json`) ;
+- **sur Streamlit Cloud**, depuis `st.secrets["gcp_service_account"]`. La clé n'est jamais dans le dépôt.
+
+**Étapes :**
+
+1. Générer le bloc de secrets à partir de la clé du compte de service :
+   ```bash
+   python dashboard/make_secrets.py keys/sa-bigdata.json
+   ```
+   Le script écrit `.streamlit/secrets.toml`, qui est **ignoré par Git**. Le modèle sans secret est [`.streamlit/secrets.toml.example`](.streamlit/secrets.toml.example).
+2. Aller sur <https://share.streamlit.io>, se connecter avec GitHub, puis cliquer sur **Create app**.
+3. Renseigner : dépôt `Strategiemilambopaul/Examen_BigData`, branche `main`, fichier principal `dashboard/app.py`.
+4. Dans **Advanced settings → Secrets**, coller le contenu de `.streamlit/secrets.toml`, puis cliquer sur **Deploy**.
+
+Les dépendances sont lues dans [`dashboard/requirements.txt`](dashboard/requirements.txt), et le thème dans [`.streamlit/config.toml`](.streamlit/config.toml).
+
+> 🔐 Bonne pratique : pour l'application publique, utilisez un compte de service **en lecture seule** (*BigQuery Data Viewer* + *BigQuery Job User*) plutôt que le compte d'administration du pipeline.
 
 ---
 
@@ -505,6 +531,8 @@ streamlit run dashboard/app.py
 
 → <http://localhost:8501>
 
+La version en ligne est accessible ici : <https://examenbigdata-nedu8nv5ins9xt59vkpcq6.streamlit.app/> (déployée sur Streamlit Community Cloud, voir [§10.1](#101-déploiement-public-sur-streamlit-community-cloud)).
+
 ### 11.9 Nettoyage
 
 ```bash
@@ -542,7 +570,8 @@ Le workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) se déclenche
 ## 13. Sécurité et hygiène des secrets
 
 - ✅ **Aucun secret versionné** : `.env`, `keys/*.json`, `terraform.tfvars`, `dbt/profiles.yml` et `*.tfstate` sont exclus par [`.gitignore`](.gitignore).
-- ✅ **Modèles sans secrets** fournis : `.env.example`, `terraform.tfvars.example`, `profiles.yml.example`.
+- ✅ **Modèles sans secrets** fournis : `.env.example`, `terraform.tfvars.example`, `profiles.yml.example`, `.streamlit/secrets.toml.example`.
+- ✅ **Dashboard en ligne** : la clé est injectée par les *Secrets* de Streamlit Cloud, jamais par le dépôt (`.streamlit/secrets.toml` est ignoré par Git).
 - ✅ **Compte de service dédié** au projet, avec des rôles limités au stockage et à BigQuery.
 - ✅ Les identifiants Kestra fournis sont les **valeurs par défaut d'un environnement local de démonstration**, non exposé sur Internet.
 
@@ -571,7 +600,8 @@ Le workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) se déclenche
 │   ├── docker/                    # Image d'ingestion
 │   └── scripts/                   # Ingestion, chargement BQ, pipeline local
 ├── terraform/                     # main.tf, variables.tf, outputs.tf
-├── dashboard/                     # Application Streamlit
+├── dashboard/                     # Application Streamlit + générateur de secrets
+├── .streamlit/                    # config.toml + secrets.toml.example
 ├── docs/                          # Cadrage, architecture, lignage
 ├── kestra-plugins/                # Instructions plugins Kestra 1.1.x
 ├── keys/                          # Clé SA (ignorée par Git)
@@ -594,7 +624,7 @@ Le workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) se déclenche
 | 3. Ingestion & orchestration | 4 | [`orchestration/flows/`](orchestration/flows/) : DAG Kestra de bout en bout, idempotent (`WRITE_TRUNCATE`), avec retries et planification |
 | 4. Data Warehouse & optimisation | 3 | [§8](#8-optimisation-du-data-warehouse) : partitionnement **et** clustering justifiés |
 | 5. dbt & qualité | 3 | [`dbt/`](dbt/) : schéma en étoile et tests `unique`, `not_null`, `relationships`, `accepted_values` et personnalisés |
-| 6. Dashboard BI | 2 | [`dashboard/app.py`](dashboard/app.py) : tuile temporelle, tuile catégorielle et filtres |
+| 6. Dashboard BI | 2 | [`dashboard/app.py`](dashboard/app.py) : tuile temporelle, tuile catégorielle et filtres ; [dashboard en ligne](https://examenbigdata-nedu8nv5ins9xt59vkpcq6.streamlit.app/) |
 | 7. Reproductibilité | 3 | [§11](#11-guide-de-reproduction-pas-à-pas), `.env.example`, `Makefile`, hygiène des secrets |
 | **Bonus** | +2 | CI GitHub Actions + `Makefile` automatisant le cycle de vie |
 
@@ -611,7 +641,6 @@ Le workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) se déclenche
 - Ajouter des données d'accès à l'électricité de la **Banque mondiale (WDI)** pour mesurer le taux d'électrification.
 - Construire un modèle de **prévision de la production avec BigQuery ML** (`ARIMA_PLUS`).
 - Étendre la CI : tests `pytest` des scripts d'ingestion et `dbt build` sur un dataset de CI.
-- Déployer le dashboard sur **Streamlit Community Cloud**.
 
 ---
 

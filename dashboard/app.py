@@ -20,12 +20,26 @@ import plotly.express as px
 import streamlit as st
 from dotenv import load_dotenv
 from google.cloud import bigquery
+from google.oauth2 import service_account
 
 ROOT = Path(__file__).resolve().parents[1]
 load_dotenv(ROOT / ".env")
 
-PROJECT = os.getenv("GCP_PROJECT_ID", "project-0b3bad03-dba0-4bba-ac3")
-DATASET = os.getenv("GCP_BQ_DATASET_DBT", "rdc_energy_dbt")
+
+
+def _cloud_secrets() -> dict:
+    """Secrets Streamlit Community Cloud (.streamlit/secrets.toml), vide en local."""
+    try:
+        return dict(st.secrets)
+    except Exception:
+        return {}
+
+
+SECRETS = _cloud_secrets()
+SA_INFO = dict(SECRETS["gcp_service_account"]) if "gcp_service_account" in SECRETS else None
+
+PROJECT = SECRETS.get("GCP_PROJECT_ID") or os.getenv("GCP_PROJECT_ID", "project-0b3bad03-dba0-4bba-ac3")
+DATASET = SECRETS.get("GCP_BQ_DATASET_DBT") or os.getenv("GCP_BQ_DATASET_DBT", "rdc_energy_dbt")
 CREDS = os.getenv("GOOGLE_APPLICATION_CREDENTIALS", str(ROOT / "keys" / "sa-bigdata.json"))
 creds_path = Path(CREDS)
 if not creds_path.is_absolute():
@@ -60,6 +74,11 @@ st.set_page_config(page_title="RDC Energy Analytics", layout="wide")
 
 @st.cache_resource
 def get_client() -> bigquery.Client:
+    # Streamlit Cloud : clé du compte de service fournie via st.secrets
+    if SA_INFO:
+        creds = service_account.Credentials.from_service_account_info(SA_INFO)
+        return bigquery.Client(project=PROJECT, credentials=creds)
+    # Local : GOOGLE_APPLICATION_CREDENTIALS (keys/sa-bigdata.json)
     return bigquery.Client(project=PROJECT)
 
 
@@ -83,7 +102,8 @@ def load_local_parquet() -> pd.DataFrame | None:
 
 
 def bigquery_ready() -> bool:
-    if not Path(os.environ.get("GOOGLE_APPLICATION_CREDENTIALS", "")).exists():
+    has_local_key = Path(os.environ.get("GOOGLE_APPLICATION_CREDENTIALS", "")).exists()
+    if not (SA_INFO or has_local_key):
         return False
     try:
         run_query(f"select 1 as ok from {fq('fact_energy_yearly')} limit 1")
