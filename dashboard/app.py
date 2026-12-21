@@ -110,8 +110,13 @@ def load_local_parquet() -> pd.DataFrame | None:
 
 def bigquery_ready() -> bool:
     global BQ_ERROR
-    has_local_key = Path(os.environ.get("GOOGLE_APPLICATION_CREDENTIALS", "")).exists()
+    key_path = os.environ.get("GOOGLE_APPLICATION_CREDENTIALS", "").strip()
+    has_local_key = bool(key_path) and Path(key_path).is_file()
     if not (SA_INFO or has_local_key):
+        BQ_ERROR = (
+            "aucune clé de compte de service trouvée. Sur Streamlit Cloud, ajoutez la section "
+            "[gcp_service_account] dans Settings → Secrets (voir .streamlit/secrets.toml.example)."
+        )
         return False
     try:
         run_query(f"select 1 as ok from {fq('fact_energy_yearly')} limit 1")
