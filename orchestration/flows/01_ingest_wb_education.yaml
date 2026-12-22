@@ -1,0 +1,156 @@
+id: 01_ingest_wb_education
+namespace: rdc.education
+description: |
+  Pipeline batch end-to-end :
+  1) Interroge l'API Banque mondiale (16 indicateurs éducation, 1990-2024)
+  2) Convertit en Parquet format long (bronze)
+  3) Upload GCS Data Lake
+  4) Charge BigQuery raw (partition year + cluster country_code/indicator_code)
+
+inputs:
+  - id: gcs_bucket
+    type: STRING
+    defaults: rdc-education-datalake-elie
+  - id: project_id
+    type: STRING
+    defaults: project-0b3bad03-dba0-4bba-ac3
+  - id: dataset_raw
+    type: STRING
+    defaults: rdc_education_raw
+
+tasks:
+  - id: extract_transform_parquet
+    type: io.kestra.plugin.scripts.python.Script
+    retry:
+      type: constant
+      interval: PT10S
+      maxAttempt: 3
+    taskRunner:
+      type: io.kestra.plugin.scripts.runner.docker.Docker
+      pullPolicy: IF_NOT_PRESENT
+    containerImage: rdc-education-ingest:1.0
+    outputFiles:
+      - wb_education.parquet
+    script: |
+      import json
+      import time
+      from concurrent.futures import ThreadPoolExecutor
+      from urllib.error import HTTPError, URLError
+      from urllib.request import Request, urlopen
+      import pandas as pd
+
+      API = "https://api.worldbank.org/v2"
+      INDICATORS = {
+          "SE.PRE.ENRR": "Scolarisation préprimaire (% brut)",
+          "SE.PRM.ENRR": "Scolarisation primaire (% brut)",
+          "SE.SEC.ENRR": "Scolarisation secondaire (% brut)",
+          "SE.TER.ENRR": "Scolarisation supérieure (% brut)",
+          "SE.PRM.NENR": "Scolarisation primaire (% net)",
+          "SE.PRM.UNER.ZS": "Enfants non scolarisés (% âge primaire)",
+          "SE.PRM.CMPT.ZS": "Taux d'achèvement du primaire (%)",
+          "SE.SEC.CMPT.LO.ZS": "Taux d'achèvement du secondaire inférieur (%)",
+          "SE.ADT.LITR.ZS": "Alphabétisation des adultes 15+ (%)",
+          "SE.ADT.1524.LT.ZS": "Alphabétisation des jeunes 15-24 (%)",
+          "SE.PRM.ENRL.TC.ZS": "Élèves par enseignant (primaire)",
+          "SE.XPD.TOTL.GD.ZS": "Dépenses publiques d'éducation (% PIB)",
+          "SE.XPD.TOTL.GB.ZS": "Dépenses d'éducation (% dépenses publiques)",
+          "SE.ENR.PRIM.FM.ZS": "Indice de parité filles/garçons (primaire)",
+          "SE.ENR.SECO.FM.ZS": "Indice de parité filles/garçons (secondaire)",
+          "SP.POP.TOTL": "Population totale",
+      }
+
+      def get_json(url, attempts=6):
+          last = None
+          for i in range(1, attempts + 1):
+              try:
+                  req = Request(url, headers={"User-Agent": "rdc-education-analytics/1.0"})
+                  with urlopen(req, timeout=120) as resp:
+                      return json.loads(resp.read().decode("utf-8"))
+              except (HTTPError, URLError, TimeoutError, OSError, ValueError) as e:
+                  last = e
+                  print(f"request failed attempt={i} url={url} err={e}")
+                  time.sleep(min(2 ** i, 30))
+          raise SystemExit(f"Download failed for {url}: {last}")
+
+      def pages(path, params=""):
+          rows, page, total = [], 1, 1
+          while page <= total:
+              meta, data = get_json(f"{API}/{path}?format=json&per_page=20000&page={page}&{params}")[:2]
+              total = int(meta.get("pages", 1))
+              rows.extend(data or [])
+              page += 1
+          return rows
+
+      countries = pd.DataFrame([
+          {"country_code": r["id"], "region": r["region"]["value"].strip(),
+           "income_group": r["incomeLevel"]["value"].strip(),
+           "is_aggregate": r["region"]["id"] == "NA"}
+          for r in pages("country")
+      ])
+
+      def fetch(code):
+          rows = pages(f"country/all/indicator/{code}", "date=1990:2024")
+          df = pd.DataFrame([
+              {"country_code": r["countryiso3code"], "country_name": r["country"]["value"],
+               "indicator_code": code, "indicator_name": r["indicator"]["value"],
+               "year": r["date"], "value": r["value"]}
+              for r in rows if r["value"] is not None and r["countryiso3code"]
+          ])
+          print(f"{code}: {len(df)} values")
+          return df
+
+      with ThreadPoolExecutor(max_workers=4) as pool:
+          df = pd.concat(list(pool.map(fetch, INDICATORS)), ignore_index=True)
+      df["year"] = pd.to_numeric(df["year"], errors="coerce")
+      df["value"] = pd.to_numeric(df["value"], errors="coerce")
+      df = df.dropna(subset=["country_code", "year", "value"])
+      df["year"] = df["year"].astype(int)
+      df = df.merge(countries, on="country_code", how="left")
+      df["is_aggregate"] = df["is_aggregate"].fillna(True).astype(bool)
+      df["indicator_label_fr"] = df["indicator_code"].map(INDICATORS)
+      df["ingested_at"] = pd.Timestamp.now("UTC")
+      df = df[["country_code", "country_name", "region", "income_group", "is_aggregate",
+               "indicator_code", "indicator_name", "indicator_label_fr", "year", "value",
+               "ingested_at"]]
+      df.to_parquet("wb_education.parquet", index=False)
+      print(f"rows={len(df)}")
+
+  - id: upload_to_gcs
+    type: io.kestra.plugin.gcp.gcs.Upload
+    serviceAccount: "{{ kv('GCP_CREDS') }}"
+    projectId: "{{ inputs.project_id }}"
+    from: "{{ outputs.extract_transform_parquet.outputFiles['wb_education.parquet'] }}"
+    to: "gs://{{ inputs.gcs_bucket }}/bronze/education/wb_education.parquet"
+
+  - id: load_bigquery_raw
+    type: io.kestra.plugin.gcp.bigquery.LoadFromGcs
+    serviceAccount: "{{ kv('GCP_CREDS') }}"
+    projectId: "{{ inputs.project_id }}"
+    location: EU
+    from:
+      - "gs://{{ inputs.gcs_bucket }}/bronze/education/wb_education.parquet"
+    # Table de staging non partitionnée : WRITE_TRUNCATE sur la table RANGE
+    # existante échoue car LoadFromGcs ne déclare pas le partitionnement year.
+    destinationTable: "{{ inputs.project_id }}.{{ inputs.dataset_raw }}.wb_education_load"
+    format: PARQUET
+    writeDisposition: WRITE_TRUNCATE
+    createDisposition: CREATE_IF_NEEDED
+
+  - id: ensure_partition_cluster
+    type: io.kestra.plugin.gcp.bigquery.Query
+    serviceAccount: "{{ kv('GCP_CREDS') }}"
+    projectId: "{{ inputs.project_id }}"
+    location: EU
+    fetchType: NONE
+    sql: |
+      -- Recréation optimisée : RANGE(year) + clustering country_code / indicator_code
+      CREATE OR REPLACE TABLE `{{ inputs.project_id }}.{{ inputs.dataset_raw }}.wb_education`
+      PARTITION BY RANGE_BUCKET(year, GENERATE_ARRAY(1960, 2035, 1))
+      CLUSTER BY country_code, indicator_code
+      AS SELECT * FROM `{{ inputs.project_id }}.{{ inputs.dataset_raw }}.wb_education_load`;
+
+triggers:
+  - id: daily_schedule
+    type: io.kestra.plugin.core.trigger.Schedule
+    cron: "0 6 * * *"
+    disabled: true

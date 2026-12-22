@@ -9,13 +9,13 @@ docker compose up -d
 Ouvrir http://localhost:8080  
 Login : `admin@kestra.io` / `Admin1234!`
 
-Créer les clés KV suivantes dans le namespace `rdc.energy` :
+Créer les clés KV suivantes dans le namespace `rdc.education` :
 
 | Clé | Valeur |
 |-----|--------|
 | `GCP_PROJECT_ID` | `project-0b3bad03-dba0-4bba-ac3` |
-| `GCP_DATASET_RAW` | `rdc_energy_raw` |
-| `GCP_DATASET_DBT` | `rdc_energy_dbt` |
+| `GCP_DATASET_RAW` | `rdc_education_raw` |
+| `GCP_DATASET_DBT` | `rdc_education_dbt` |
 | `GCP_LOCATION` | `EU` |
 | `GCP_CREDS` | Contenu JSON complet du compte de service |
 

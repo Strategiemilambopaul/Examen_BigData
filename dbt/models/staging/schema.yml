@@ -1,19 +1,23 @@
 version: 2
 
 models:
-  - name: stg_energy_owid
-    description: Staging typé des indicateurs OWID Energy (grain pays × année)
+  - name: stg_wb_education
+    description: Staging typé des indicateurs éducation Banque mondiale (grain pays × indicateur × année)
     columns:
-      - name: energy_sk
-        description: Clé surrogate pays-année
+      - name: edu_sk
+        description: Clé surrogate pays-indicateur-année
         tests:
           - unique
           - not_null
-      - name: country_name
+      - name: country_code
+        tests:
+          - not_null
+      - name: indicator_code
         tests:
           - not_null
       - name: year
         tests:
           - not_null
-      - name: country_code
-        description: ISO alpha-3 (peut être null pour agrégats régionaux OWID)
+      - name: value
+        tests:
+          - not_null

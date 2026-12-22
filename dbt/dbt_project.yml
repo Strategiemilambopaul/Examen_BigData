@@ -1,9 +1,9 @@
-name: 'rdc_energy'
+name: 'rdc_education'
 version: '1.0.0'
 config-version: 2
 
 require-dbt-version: [">=1.7.0", "<3.0.0"]
-profile: 'rdc_energy'
+profile: 'rdc_education'
 
 model-paths: ["models"]
 analysis-paths: ["analyses"]
@@ -59,9 +59,12 @@ vars:
     - SWZ
   focus_iso: COD
   peer_iso_codes: [COD, COG, AGO, ZMB, RWA, UGA, KEN, NGA, ZAF, ETH]
+  # Agrégats Banque mondiale conservés comme points de référence
+  benchmark_codes: [SSF, WLD]
+  year_start: 1990
 
 models:
-  rdc_energy:
+  rdc_education:
     staging:
       +materialized: view
     marts:

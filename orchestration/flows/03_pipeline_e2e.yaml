@@ -1,20 +1,20 @@
 id: 03_pipeline_e2e
-namespace: rdc.energy
+namespace: rdc.education
 description: |
-  DAG bout-en-bout : ingestion OWID → Data Lake → BigQuery → dbt build/test.
+  DAG bout-en-bout : ingestion Banque mondiale → Data Lake → BigQuery → dbt build/test.
   Point d'entrée principal pour la démonstration Capstone.
 
 tasks:
   - id: ingest
     type: io.kestra.plugin.core.flow.Subflow
-    namespace: rdc.energy
-    flowId: 01_ingest_owid_energy
+    namespace: rdc.education
+    flowId: 01_ingest_wb_education
     wait: true
     transmitFailed: true
 
   - id: transform
     type: io.kestra.plugin.core.flow.Subflow
-    namespace: rdc.energy
+    namespace: rdc.education
     flowId: 02_dbt_transform
     wait: true
     transmitFailed: true

@@ -2,7 +2,7 @@ version: 2
 
 models:
   - name: dim_country
-    description: Dimension pays (ISO3) avec flags Afrique / RDC / pairs
+    description: Dimension pays / agrégats Banque mondiale avec région, revenu et flags Afrique / RDC / pairs / référence
     columns:
       - name: country_code
         tests:
@@ -11,35 +11,48 @@ models:
       - name: country_name
         tests:
           - not_null
+      - name: is_aggregate
+        tests:
+          - not_null
 
   - name: dim_date
-    description: Dimension temporelle annuelle
+    description: Dimension temporelle annuelle (décennie, période OMD / ODD 4)
     columns:
       - name: date_year
         tests:
           - unique
           - not_null
+      - name: policy_period
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['Avant OMD', 'OMD (2000-2015)', 'ODD 4 (2016-2030)']
 
-  - name: dim_energy_source
-    description: Dimension des sources de production électrique
+  - name: dim_indicator
+    description: Référentiel des indicateurs éducation (thème, niveau, unité, sens de lecture)
     columns:
-      - name: energy_source
+      - name: indicator_code
         tests:
           - unique
           - not_null
-      - name: source_family
+      - name: theme
         tests:
           - not_null
           - accepted_values:
               arguments:
-                values: ['Fossil', 'Renewable', 'Low-carbon']
+                values: ['Accès', 'Achèvement', 'Alphabétisation', 'Ressources', 'Financement', 'Équité', 'Contexte']
+      - name: education_level
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['Préprimaire', 'Primaire', 'Secondaire', 'Supérieur', 'Tous niveaux']
 
-  - name: fact_energy_yearly
+  - name: fact_education_yearly
     description: |
-      Table de faits annuelle (pays × année) — KPIs énergie.
+      Table de faits annuelle (pays × année) — un KPI éducation par colonne.
       Partitionnée par year, clusterisée par country_code et is_rdc.
     columns:
-      - name: energy_sk
+      - name: country_year_sk
         tests:
           - unique
           - not_null
@@ -58,25 +71,28 @@ models:
                 to: ref('dim_date')
                 field: date_year
 
-  - name: fact_electricity_mix
+  - name: fact_education_indicator
     description: |
-      Mix électrique en format long (pays × année × source).
-      Partition year + cluster country_code / energy_source.
+      Indicateurs en format long (pays × indicateur × année).
+      Partition year + cluster country_code / indicator_code.
     columns:
-      - name: mix_sk
+      - name: edu_sk
         tests:
           - unique
           - not_null
-      - name: energy_source
+      - name: indicator_code
         tests:
           - not_null
           - relationships:
               arguments:
-                to: ref('dim_energy_source')
-                field: energy_source
+                to: ref('dim_indicator')
+                field: indicator_code
       - name: country_code
         tests:
           - relationships:
               arguments:
                 to: ref('dim_country')
                 field: country_code
+      - name: value
+        tests:
+          - not_null

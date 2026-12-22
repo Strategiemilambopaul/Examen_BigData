@@ -1,17 +1,20 @@
 # Fiche de cadrage — Semaine 1 (Jours 1-2)
 
 ## Problème
-Analyser la transition énergétique de la RDC (`COD`) comparée à ses pairs africains,
-afin d'éclairer les politiques d'accès à l'électricité et de mix énergétique.
+Le système éducatif de la RDC (`COD`) progresse-t-il aussi vite que celui de ses pairs
+africains ? Identifier les goulots d'étranglement (accès, achèvement, encadrement,
+financement) pour éclairer la politique éducative, notamment depuis la gratuité de
+l'enseignement primaire (2019).
 
 ## Dataset
-- Nom : Our World in Data – Energy
-- URL : https://github.com/owid/energy-data
-- Volume : ~23 000 lignes (pays × année), 30+ indicateurs
+- Nom : Banque mondiale — World Development Indicators / EdStats
+- URL : https://api.worldbank.org/v2 (API publique, licence CC BY 4.0)
+- Volume : 85 541 observations (pays × indicateur × année), 16 indicateurs, 261 pays et agrégats
 - Hors NYC Taxi (règle d'exclusion formelle)
-- Dimension temporelle : `year`
-- Dimensions catégorielles : pays, sources d'énergie
-- KPIs : production électrique (TWh), parts renouvelable / hydro / fossile, émissions GES
+- Dimension temporelle : `year` (1990-2024)
+- Dimensions catégorielles : pays, région, groupe de revenu, indicateur, niveau d'enseignement
+- KPIs : achèvement du primaire, scolarisation par niveau, alphabétisation,
+  élèves par enseignant, dépenses publiques d'éducation, parité filles/garçons
 
 ## Architecture
 Voir `docs/architecture.md`.

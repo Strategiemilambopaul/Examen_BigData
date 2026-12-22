@@ -25,7 +25,7 @@ variable "location" {
 variable "gcs_bucket_name" {
   description = "Nom globalement unique du bucket Data Lake"
   type        = string
-  default     = "rdc-energy-datalake-elie"
+  default     = "rdc-education-datalake-elie"
 }
 
 variable "gcs_storage_class" {
@@ -37,11 +37,11 @@ variable "gcs_storage_class" {
 variable "bq_dataset_raw" {
   description = "Dataset BigQuery pour les tables brutes (bronze/silver raw)"
   type        = string
-  default     = "rdc_energy_raw"
+  default     = "rdc_education_raw"
 }
 
 variable "bq_dataset_dbt" {
   description = "Dataset BigQuery cible des modèles dbt (marts)"
   type        = string
-  default     = "rdc_energy_dbt"
+  default     = "rdc_education_dbt"
 }

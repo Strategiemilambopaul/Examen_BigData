@@ -51,21 +51,20 @@ def run(cmd: list[str], cwd: Path | None = None) -> None:
 
 
 def step_ingest() -> Path:
-    from ingest_owid_energy import main as _  # noqa: F401
-    import ingest_owid_energy as ingest
+    import ingest_wb_education as ingest
     import load_parquet_to_bq as load
 
     data_dir = ROOT / "data"
     data_dir.mkdir(exist_ok=True)
-    parquet = data_dir / "owid_energy.parquet"
+    parquet = data_dir / "wb_education.parquet"
 
     # Reuse CLI entrypoints
-    sys.argv = ["ingest_owid_energy.py", "--output", str(parquet)]
+    sys.argv = ["ingest_wb_education.py", "--output", str(parquet)]
     ingest.main()
 
-    bucket = os.getenv("GCP_BUCKET_NAME", "rdc-energy-datalake-elie")
+    bucket = os.getenv("GCP_BUCKET_NAME", "rdc-education-datalake-elie")
     project = os.getenv("GCP_PROJECT_ID", "project-0b3bad03-dba0-4bba-ac3")
-    dataset = os.getenv("GCP_BQ_DATASET_RAW", "rdc_energy_raw")
+    dataset = os.getenv("GCP_BQ_DATASET_RAW", "rdc_education_raw")
 
     sys.argv = [
         "load_parquet_to_bq.py",
@@ -78,7 +77,7 @@ def step_ingest() -> Path:
         "--dataset",
         dataset,
         "--table",
-        "owid_energy",
+        "wb_education",
     ]
     load.main()
     return parquet
@@ -97,7 +96,7 @@ def step_dbt() -> None:
 
     env = os.environ.copy()
     env.setdefault("GCP_PROJECT_ID", "project-0b3bad03-dba0-4bba-ac3")
-    env.setdefault("GCP_BQ_DATASET_RAW", "rdc_energy_raw")
+    env.setdefault("GCP_BQ_DATASET_RAW", "rdc_education_raw")
 
     dbt = dbt_bin()
     run([dbt, "deps", "--profiles-dir", "."], cwd=ROOT / "dbt")

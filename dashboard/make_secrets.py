@@ -26,12 +26,10 @@ def main() -> None:
 
     info = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
     project = os.getenv("GCP_PROJECT_ID", info.get("project_id", ""))
-    dataset = os.getenv("GCP_BQ_DATASET_DBT", "rdc_energy_dbt")
 
     # json.dumps produit des chaînes TOML valides (échappement de \n, guillemets)
     lines = [
         f"GCP_PROJECT_ID = {json.dumps(project)}",
-        f"GCP_BQ_DATASET_DBT = {json.dumps(dataset)}",
         "",
         "[gcp_service_account]",
     ]

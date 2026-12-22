@@ -1,4 +1,4 @@
-# RDC Energy Analytics — commandes standardisées
+# RDC Education Analytics — commandes standardisées
 # Usage: make help
 
 SHELL := powershell.exe
@@ -15,7 +15,7 @@ help:
 	@Write-Host "  make down               - Stoppe Kestra"
 	@Write-Host "  make terraform-init     - terraform init"
 	@Write-Host "  make terraform-apply    - Provisionne GCS + BigQuery"
-	@Write-Host "  make ingest             - OWID -> Parquet -> GCS -> BQ raw"
+	@Write-Host "  make ingest             - Banque mondiale -> Parquet -> GCS -> BQ raw"
 	@Write-Host "  make dbt-deps           - dbt deps"
 	@Write-Host "  make dbt-build          - dbt build (run + test)"
 	@Write-Host "  make pipeline           - ingest + dbt-build"
@@ -23,7 +23,7 @@ help:
 	@Write-Host "  make clean              - Nettoie artefacts locaux"
 
 docker-build:
-	docker build -t rdc-energy-ingest:1.0 -f orchestration/docker/ingest.Dockerfile orchestration/docker
+	docker build -t rdc-education-ingest:1.0 -f orchestration/docker/ingest.Dockerfile orchestration/docker
 
 up: docker-build
 	docker compose up -d

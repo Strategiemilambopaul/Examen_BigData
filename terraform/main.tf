@@ -39,7 +39,7 @@ resource "google_storage_bucket" "datalake" {
   }
 
   labels = {
-    project     = "rdc-energy-analytics"
+    project     = "rdc-education-analytics"
     environment = "capstone"
     layer       = "datalake"
   }
@@ -50,26 +50,26 @@ resource "google_storage_bucket" "datalake" {
 # -----------------------------------------------------------------------------
 resource "google_bigquery_dataset" "raw" {
   dataset_id                 = var.bq_dataset_raw
-  friendly_name              = "RDC Energy Raw"
-  description                = "Tables brutes OWID Energy chargées depuis le Data Lake"
+  friendly_name              = "RDC Education Raw"
+  description                = "Tables brutes Banque mondiale (éducation) chargées depuis le Data Lake"
   location                   = var.location
   delete_contents_on_destroy = true
 
   labels = {
-    project = "rdc-energy-analytics"
+    project = "rdc-education-analytics"
     layer   = "raw"
   }
 }
 
 resource "google_bigquery_dataset" "dbt" {
   dataset_id                 = var.bq_dataset_dbt
-  friendly_name              = "RDC Energy dbt Marts"
+  friendly_name              = "RDC Education dbt Marts"
   description                = "Modèles dbt (staging, dimensions, faits) pour le dashboard"
   location                   = var.location
   delete_contents_on_destroy = true
 
   labels = {
-    project = "rdc-energy-analytics"
+    project = "rdc-education-analytics"
     layer   = "marts"
   }
 }

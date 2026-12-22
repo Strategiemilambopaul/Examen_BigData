@@ -1,8 +1,8 @@
 <div align="center">
 
-# ⚡ RDC Energy Analytics
+# 🎓 RDC Education Analytics
 
-### Plateforme de données *end-to-end* pour l'analyse de la transition énergétique de la République Démocratique du Congo
+### Plateforme de données *end-to-end* pour l'analyse du système éducatif de la République Démocratique du Congo
 
 **Université Protestante au Congo (UPC) — Faculté des Sciences Informatiques (FASI)**
 Capstone Big Data & Data Engineering — Examen pratique de fin de semestre 2026
@@ -59,11 +59,24 @@ Titulaire du cours : **Professeur Mukenze N.J.**
 
 ## 1. Résumé exécutif
 
-La RDC possède l'un des plus grands potentiels hydroélectriques du monde (site d'Inga), mais sa production d'électricité et son mix énergétique restent des freins pour l'industrie, le secteur minier et l'urbanisation.
+La RDC compte plus de 100 millions d'habitants, dont près de la moitié a moins de 15 ans. Depuis la rentrée 2019, la **gratuité de l'enseignement primaire public** a fait entrer des millions d'enfants supplémentaires à l'école. Reste à savoir si l'achèvement, l'encadrement et le financement suivent.
 
-Ce projet construit une **plateforme de données de production, conforme à la Modern Data Stack**. Elle ingère automatiquement le jeu de données ouvert *Our World in Data – Energy*, le stocke dans un **Data Lake GCS (Parquet)**, le charge dans un **Data Warehouse BigQuery partitionné et clusterisé**, le modélise en **schéma en étoile avec dbt** (tests qualité automatisés), puis le restitue dans un **dashboard Streamlit interactif**. Le dashboard compare la RDC à ses pairs africains.
+Ce projet construit une **plateforme de données de production, conforme à la Modern Data Stack**. Elle interroge automatiquement l'**API ouverte de la Banque mondiale** (16 indicateurs éducation, 1990-2024, tous les pays), stocke les données dans un **Data Lake GCS (Parquet)**, les charge dans un **Data Warehouse BigQuery partitionné et clusterisé**, les modélise en **schéma en étoile avec dbt** (38 tests qualité automatisés), puis les restitue dans un **dashboard Streamlit interactif**. Le dashboard compare la RDC à ses pairs africains et à deux références : l'Afrique subsaharienne et le monde.
 
 Toute l'infrastructure est décrite en code (**Terraform**) et conteneurisée (**Docker Compose + Kestra**), et elle se reproduit depuis un clone vierge.
+
+**Principaux constats (dernières données publiées) :**
+
+| Indicateur | RDC | Afrique subsaharienne | Monde |
+|------------|:---:|:---:|:---:|
+| Taux d'achèvement du primaire | **75,7 %** (2023) — contre 32,7 % en 1999 | 69,0 % | 88,1 % |
+| Scolarisation primaire (taux brut) | **116,2 %** (2024) | 96,6 % | 102,0 % |
+| Scolarisation préprimaire (taux brut) | **6,9 %** (2020) | 28,1 % | 60,9 % |
+| Scolarisation supérieure (taux brut) | **6,4 %** (2020) | 9,6 % | 43,8 % |
+| Élèves par enseignant (primaire) | **39,3** (2024) — contre 30,9 en 2018 | 39,2 | 23,0 |
+| Dépenses publiques d'éducation | **2,7 % du PIB** (2022) | 3,3 % | 3,6 % |
+
+L'accès au primaire a fortement progressé, mais le préprimaire et le supérieur restent très en retard. Après la gratuité, le nombre d'élèves par enseignant est passé de 30,9 (2018) à 42,1 (2020) : le recrutement d'enseignants n'a pas suivi l'afflux d'élèves.
 
 ---
 
@@ -71,29 +84,28 @@ Toute l'infrastructure est décrite en code (**Terraform**) et conteneurisée (*
 
 ### 2.1 Problématique
 
-> **Comment la production et le mix électrique de la RDC ont-ils évolué depuis 2000, comparés à ceux de ses pairs africains, et quelle trajectoire carbone en découle ?**
+> **Le système éducatif de la RDC progresse-t-il aussi vite que celui de ses pairs africains, et où se situent les goulots d'étranglement : l'accès, l'achèvement, l'encadrement ou le financement ?**
 
 ### 2.2 Questions analytiques
 
 | # | Question | Visualisation associée |
 |---|----------|------------------------|
-| Q1 | Comment évolue la **production électrique** de la RDC face à l'Angola, la Zambie, le Rwanda, le Kenya, le Nigeria et l'Afrique du Sud ? | Tuile temporelle |
-| Q2 | Quelle est la structure du **mix électrique** (hydro, fossile, solaire, éolien…) ? | Tuile catégorielle |
-| Q3 | Quelle est la trajectoire des **émissions de GES** et de l'**intensité carbone** ? | Indicateurs KPI |
+| Q1 | Comment évoluent l'**achèvement du primaire**, la **scolarisation** et l'**encadrement** de la RDC face à l'Angola, la Zambie, le Rwanda, le Kenya, le Nigeria et l'Afrique du Sud ? | Tuile temporelle |
+| Q2 | À quel **niveau d'enseignement** (préprimaire, primaire, secondaire, supérieur) les élèves décrochent-ils ? | Tuile catégorielle |
+| Q3 | Où se classe la RDC parmi ses pairs, et quel écart la sépare de la moyenne subsaharienne ? | Classement + KPIs |
 
 ### 2.3 KPIs cibles
 
-| KPI | Unité | Source OWID |
-|-----|-------|-------------|
-| Production électrique | TWh | `electricity_generation` |
-| Électricité par habitant | kWh/hab. | `per_capita_electricity` |
-| Part des renouvelables | % | `renewables_share_elec` |
-| Part de l'hydroélectricité | % | `hydro_share_elec` |
-| Part des fossiles | % | `fossil_share_elec` |
-| Émissions de GES (secteur électrique) | MtCO₂e | `greenhouse_gas_emissions` |
-| Intensité carbone | gCO₂/kWh | `carbon_intensity_elec` |
+| KPI | Unité | Code Banque mondiale |
+|-----|-------|----------------------|
+| Taux d'achèvement du primaire | % | `SE.PRM.CMPT.ZS` |
+| Taux brut de scolarisation (préprimaire, primaire, secondaire, supérieur) | % | `SE.PRE.ENRR`, `SE.PRM.ENRR`, `SE.SEC.ENRR`, `SE.TER.ENRR` |
+| Alphabétisation des adultes (15 ans et plus) | % | `SE.ADT.LITR.ZS` |
+| Élèves par enseignant (primaire) | élèves | `SE.PRM.ENRL.TC.ZS` |
+| Dépenses publiques d'éducation | % du PIB | `SE.XPD.TOTL.GD.ZS` |
+| Indice de parité filles/garçons (primaire, secondaire) | indice | `SE.ENR.PRIM.FM.ZS`, `SE.ENR.SECO.FM.ZS` |
 
-> **Note méthodologique :** la version actuelle du fichier OWID ne publie plus l'indicateur `electricity_access`. Nous mesurons donc l'accès par deux proxys : la **production électrique totale** et l'**électricité par habitant**.
+> **Note méthodologique :** les statistiques éducatives proviennent d'enquêtes et de recensements scolaires **non annuels**. Les séries comportent donc des années manquantes. Le dashboard compare la **dernière valeur publiée** de chaque pays et affiche toujours son année.
 
 ---
 
@@ -101,18 +113,18 @@ Toute l'infrastructure est décrite en code (**Terraform**) et conteneurisée (*
 
 | Caractéristique | Valeur |
 |-----------------|--------|
-| **Nom** | Our World in Data – Energy |
-| **Source** | <https://github.com/owid/energy-data> (licence CC BY 4.0) |
-| **Format source** | CSV |
-| **Volume** | ~23 000 lignes (pays × année), 130+ colonnes |
-| **Dimension temporelle** | `year` (de 1900 à aujourd'hui) |
-| **Dimensions catégorielles** | pays (ISO3), continent, source d'énergie |
-| **Variables quantitatives** | production, consommation, parts du mix, émissions, intensité carbone |
-| **Périmètre analysé** | tous les pays dans le warehouse ; dashboard centré sur 20 pays africains, focus sur `COD` (RDC) |
+| **Nom** | Banque mondiale — World Development Indicators / EdStats (données de l'Institut de statistique de l'UNESCO) |
+| **Source** | API publique <https://api.worldbank.org/v2> (sans clé, licence CC BY 4.0) |
+| **Format source** | JSON (API REST paginée) |
+| **Volume** | 85 541 observations (pays × indicateur × année), 16 indicateurs, 261 pays et agrégats |
+| **Dimension temporelle** | `year` (1990 à 2024) |
+| **Dimensions catégorielles** | pays (ISO3), région, groupe de revenu, indicateur, thème, niveau d'enseignement |
+| **Variables quantitatives** | taux de scolarisation et d'achèvement, alphabétisation, élèves par enseignant, dépenses, parité, population |
+| **Périmètre analysé** | tous les pays dans le warehouse ; dashboard centré sur les pays africains, focus sur `COD` (RDC), références `SSF` (Afrique subsaharienne) et `WLD` (Monde) |
 
 ✅ **Conformité à la règle d'exclusion :** le projet **n'utilise pas** le jeu de données NYC TLC Taxi.
 
-✅ **Pourquoi ce dataset ?** Il croise une dimension temporelle longue, plusieurs axes catégoriels (pays, source) et des dizaines de mesures quantitatives, ce qui en fait un support idéal pour une modélisation multidimensionnelle. Il correspond aussi à un **cas d'usage stratégique RDC (secteur énergie)** cité dans le guide.
+✅ **Pourquoi ce dataset ?** Il croise une dimension temporelle de 35 ans, plusieurs axes catégoriels (pays, région, revenu, niveau d'enseignement, thème) et 16 mesures quantitatives, ce qui en fait un support idéal pour une modélisation multidimensionnelle. Il correspond aussi à un **cas d'usage stratégique pour la RDC (éducation)**. L'API publique permet enfin une ingestion entièrement automatisée et rejouable.
 
 ---
 
@@ -123,7 +135,7 @@ Toute l'infrastructure est décrite en code (**Terraform**) et conteneurisée (*
 ```mermaid
 flowchart LR
     subgraph SRC["🌍 Source"]
-        OWID["OWID Energy<br/>CSV (GitHub)"]
+        WB["API Banque mondiale<br/>JSON (16 indicateurs)"]
     end
 
     subgraph IAC["🏗️ Couche 1 — IaC & Environnement"]
@@ -132,18 +144,18 @@ flowchart LR
     end
 
     subgraph ORCH["⚙️ Couche 2 — Ingestion & Orchestration"]
-        K1["Flow 01<br/>ingest_owid_energy"]
+        K1["Flow 01<br/>ingest_wb_education"]
         K2["Flow 02<br/>dbt_transform"]
         K3["Flow 03<br/>pipeline_e2e"]
     end
 
     subgraph LAKE["🪣 Couche 3 — Data Lake (Bronze)"]
-        GCS["GCS<br/>bronze/energy/*.parquet"]
+        GCS["GCS<br/>bronze/education/*.parquet"]
     end
 
     subgraph DWH["🏛️ Couche 4 — Data Warehouse"]
-        RAW["BigQuery<br/>rdc_energy_raw.owid_energy<br/>partition year · cluster iso_code"]
-        MARTS["BigQuery<br/>rdc_energy_dbt<br/>faits + dimensions"]
+        RAW["BigQuery<br/>rdc_education_raw.wb_education<br/>partition year · cluster country_code"]
+        MARTS["BigQuery<br/>rdc_education_dbt<br/>faits + dimensions"]
     end
 
     subgraph AE["🧱 Couche 5 — Analytics Engineering"]
@@ -154,7 +166,7 @@ flowchart LR
         ST["Streamlit<br/>Dashboard"]
     end
 
-    OWID --> K1
+    WB --> K1
     K3 --> K1
     K3 --> K2
     K1 -->|Parquet| GCS
@@ -172,14 +184,14 @@ flowchart LR
 ### 4.2 Flux de données
 
 ```text
-OWID CSV ──► Python (pandas/pyarrow) ──► Parquet ──► GCS (Bronze)
-                                                      │
-                                                      ▼
-                         BigQuery rdc_energy_raw.owid_energy  (RANGE partition year, cluster iso_code/country)
-                                                      │
-                                                      ▼  dbt
-                    stg_energy_owid ──► dim_country · dim_date · dim_energy_source
-                                    ──► fact_energy_yearly · fact_electricity_mix   (Silver / Gold)
+API Banque mondiale (JSON) ──► Python (pandas/pyarrow) ──► Parquet ──► GCS (Bronze)
+                                                                 │
+                                                                 ▼
+             BigQuery rdc_education_raw.wb_education  (RANGE partition year, cluster country_code/indicator_code)
+                                                                 │
+                                                                 ▼  dbt
+                stg_wb_education ──► dim_country · dim_date · dim_indicator
+                                 ──► fact_education_yearly · fact_education_indicator   (Silver / Gold)
                                                       │
                                                       ▼
                                           Dashboard Streamlit (Plotly)
@@ -196,8 +208,8 @@ Pour plus de détails, voir [`docs/architecture.md`](docs/architecture.md), [`do
 | IaC | **Terraform** (provider `google`) | Console GCP, gcloud CLI | Déclaratif, versionné, reproductible, avec un `destroy` propre. C'est le standard du marché. |
 | Conteneurisation | **Docker Compose** | Installation native | Environnement identique sur toutes les machines, démarrage en une commande. |
 | Orchestration | **Kestra** | Airflow, Mage | DAGs en YAML déclaratif, UI intégrée, retries natifs, plugins GCP et dbt prêts à l'emploi, plus léger qu'Airflow. |
-| Mode d'ingestion | **Batch** | Streaming (Kafka) | Les données OWID sont publiées par mises à jour périodiques : le streaming n'apporterait aucune valeur métier. |
-| Data Lake | **Google Cloud Storage + Parquet** | S3, CSV brut | Format colonnaire compressé (≈ 5 à 10× plus petit que le CSV), schéma typé, lecture native par BigQuery. |
+| Mode d'ingestion | **Batch** | Streaming (Kafka) | Les statistiques éducatives sont publiées une à deux fois par an : le streaming n'apporterait aucune valeur métier. |
+| Data Lake | **Google Cloud Storage + Parquet** | S3, JSON brut | Format colonnaire compressé (0,8 Mo pour 85 541 lignes), schéma typé, lecture native par BigQuery. |
 | Data Warehouse | **BigQuery** | Snowflake | Serverless, sans administration, partitionnement et clustering natifs, offre gratuite généreuse. |
 | Transformations | **dbt** (+ `dbt_utils`) | SQL ad hoc, Spark | SQL modulaire, tests intégrés, documentation et lignage générés automatiquement. |
 | BI | **Streamlit + Plotly** | Looker Studio, Metabase | Dashboard en code (versionné dans Git), filtres interactifs, déployable sur Streamlit Cloud. |
@@ -215,31 +227,31 @@ Pour plus de détails, voir [`docs/architecture.md`](docs/architecture.md), [`do
 | [`terraform/variables.tf`](terraform/variables.tf) | Paramètres (projet, région, noms des ressources) |
 | [`terraform/outputs.tf`](terraform/outputs.tf) | Noms des ressources créées |
 | [`docker-compose.yml`](docker-compose.yml) | Kestra (`v1.1-no-plugins`) + PostgreSQL (backend Kestra) |
-| [`orchestration/docker/ingest.Dockerfile`](orchestration/docker/ingest.Dockerfile) | Image d'ingestion `rdc-energy-ingest:1.0` (pandas, pyarrow) |
+| [`orchestration/docker/ingest.Dockerfile`](orchestration/docker/ingest.Dockerfile) | Image d'ingestion `rdc-education-ingest:1.0` (pandas, pyarrow) |
 
 ### Couche 2 — Ingestion & orchestration (Kestra)
 
 | Flow | Description | Planification |
 |------|-------------|---------------|
-| [`01_ingest_owid_energy`](orchestration/flows/01_ingest_owid_energy.yaml) | Téléchargement CSV → Parquet → upload GCS → `LoadFromGcs` → table raw partitionnée | Tous les jours à 06h00 |
+| [`01_ingest_wb_education`](orchestration/flows/01_ingest_wb_education.yaml) | Appels API Banque mondiale (relances avec backoff) → Parquet → upload GCS → `LoadFromGcs` → table raw partitionnée | Tous les jours à 06h00 |
 | [`02_dbt_transform`](orchestration/flows/02_dbt_transform.yaml) | `dbt deps` + `dbt build` (run + tests) dans un conteneur | À la demande / via le flow 03 |
 | [`03_pipeline_e2e`](orchestration/flows/03_pipeline_e2e.yaml) | Orchestration de bout en bout : sous-flows 01 → 02 | Chaque lundi à 07h00 |
 
 **Robustesse :**
 - **Idempotence :** chaque exécution écrase l'objet GCS et recharge BigQuery en `WRITE_TRUNCATE`. Relancer le pipeline donne toujours le même état final, sans doublons.
-- **Retries :** les tâches d'ingestion et dbt ont une politique de `retry` configurée.
+- **Retries :** les tâches d'ingestion et dbt ont une politique de `retry` configurée, et chaque appel à l'API Banque mondiale est relancé jusqu'à 6 fois avec un délai croissant (l'API est parfois lente).
 - **Alternative sans Docker :** [`run_local_pipeline.py`](orchestration/scripts/run_local_pipeline.py) exécute exactement la même chaîne (`--step ingest | dbt | all`).
 
 ### Couche 3 — Data Lake (Bronze)
 
-- Bucket : `rdc-energy-datalake-elie`
-- Objet : `bronze/energy/owid_energy.parquet`
+- Bucket : `rdc-education-datalake-elie`
+- Objet : `bronze/education/wb_education.parquet` (format long : pays × indicateur × année)
 - Format : **Apache Parquet** (colonnaire, compressé, typé)
 
 ### Couche 4 — Data Warehouse
 
-- `rdc_energy_raw` : données brutes chargées depuis GCS (couche Bronze dans le DWH)
-- `rdc_energy_dbt` : vues de staging (Silver) et tables de faits et de dimensions (Gold)
+- `rdc_education_raw` : données brutes chargées depuis GCS (couche Bronze dans le DWH)
+- `rdc_education_dbt` : vue de staging (Silver) et tables de faits et de dimensions (Gold)
 
 ### Couche 5 — Analytics Engineering
 
@@ -257,73 +269,84 @@ Voir la section [10](#10-dashboard-décisionnel).
 
 ```mermaid
 erDiagram
-    DIM_COUNTRY ||--o{ FACT_ENERGY_YEARLY : "country_code"
-    DIM_DATE ||--o{ FACT_ENERGY_YEARLY : "year"
-    DIM_COUNTRY ||--o{ FACT_ELECTRICITY_MIX : "country_code"
-    DIM_DATE ||--o{ FACT_ELECTRICITY_MIX : "year"
-    DIM_ENERGY_SOURCE ||--o{ FACT_ELECTRICITY_MIX : "energy_source"
+    DIM_COUNTRY ||--o{ FACT_EDUCATION_YEARLY : "country_code"
+    DIM_DATE ||--o{ FACT_EDUCATION_YEARLY : "year"
+    DIM_COUNTRY ||--o{ FACT_EDUCATION_INDICATOR : "country_code"
+    DIM_DATE ||--o{ FACT_EDUCATION_INDICATOR : "year"
+    DIM_INDICATOR ||--o{ FACT_EDUCATION_INDICATOR : "indicator_code"
 
     DIM_COUNTRY {
         string country_code PK
         string country_name
+        string region
+        string income_group
+        bool is_aggregate
         bool is_africa
         bool is_rdc
         bool is_peer_group
+        bool is_benchmark
     }
     DIM_DATE {
         int date_year PK
-        string decade_bucket
         string year_label
+        string decade_bucket
+        string policy_period
     }
-    DIM_ENERGY_SOURCE {
-        string energy_source PK
-        string source_family
-        string source_label_fr
+    DIM_INDICATOR {
+        string indicator_code PK
+        string indicator_label_fr
+        string theme
+        string education_level
+        string unit
+        bool higher_is_better
     }
-    FACT_ENERGY_YEARLY {
-        string energy_sk PK
+    FACT_EDUCATION_YEARLY {
+        string country_year_sk PK
         string country_code FK
         int year FK
-        float electricity_generation_twh
-        float electricity_per_capita_kwh
-        float renewables_share_elec_pct
-        float hydro_share_elec_pct
-        float greenhouse_gas_emissions
-        float carbon_intensity_elec
+        float primary_completion_pct
+        float primary_gross_enrollment_pct
+        float secondary_gross_enrollment_pct
+        float adult_literacy_pct
+        float pupil_teacher_ratio_primary
+        float education_spending_gdp_pct
         bool is_rdc
     }
-    FACT_ELECTRICITY_MIX {
-        string mix_sk PK
+    FACT_EDUCATION_INDICATOR {
+        string edu_sk PK
         string country_code FK
         int year FK
-        string energy_source FK
-        float generation_twh
-        float share_elec_pct
+        string indicator_code FK
+        float value
     }
 ```
 
 ### 7.2 Modèles
 
-| Couche | Modèle | Matérialisation | Description |
-|--------|--------|-----------------|-------------|
-| Staging | `stg_energy_owid` | view | Nettoyage, renommage et typage des indicateurs (grain pays × année) |
-| Marts | `dim_country` | table | Pays ISO3, indicateurs RDC et pairs |
-| Marts | `dim_date` | table | Années et décennies |
-| Marts | `dim_energy_source` | table | Sources d'énergie et famille (fossile, renouvelable, bas carbone) |
-| Marts | `fact_energy_yearly` | table partitionnée | KPIs annuels par pays (depuis 1990) |
-| Marts | `fact_electricity_mix` | table partitionnée | Mix électrique au format long (pays × année × source, depuis 1990) |
+| Couche | Modèle | Matérialisation | Lignes | Description |
+|--------|--------|-----------------|-------:|-------------|
+| Staging | `stg_wb_education` | view | — | Typage, nettoyage et clé de substitution (grain pays × indicateur × année) |
+| Marts | `dim_country` | table | 261 | Pays et agrégats Banque mondiale : région, groupe de revenu, indicateurs Afrique / RDC / pairs / référence |
+| Marts | `dim_date` | table | 35 | Années, décennies et période de politique éducative (OMD 2000-2015, ODD 4 2016-2030) |
+| Marts | `dim_indicator` | table | 16 | Référentiel des indicateurs : thème (Accès, Achèvement, Alphabétisation, Ressources, Financement, Équité, Contexte), niveau d'enseignement, unité, sens de lecture |
+| Marts | `fact_education_yearly` | table partitionnée | 9 135 | Un KPI par colonne (format large, pays × année, depuis 1990) |
+| Marts | `fact_education_indicator` | table partitionnée | 85 541 | Indicateurs au format long (pays × indicateur × année), enrichis des dimensions |
 
 ### 7.3 Lignage
 
 ```text
-source: rdc_energy_raw.owid_energy
+source: rdc_education_raw.wb_education
               │
               ▼
-       stg_energy_owid
+       stg_wb_education
               │
-   ┌──────────┼──────────┬──────────────────┬──────────────────────┐
-   ▼          ▼          ▼                  ▼                      ▼
-dim_country dim_date dim_energy_source fact_energy_yearly  fact_electricity_mix
+   ┌──────────┼──────────┬───────────────┐
+   ▼          ▼          ▼               │
+dim_country dim_date dim_indicator       │
+   │          │          │               │
+   └──────────┴──────────┴───────────────┤
+                                         ▼
+              fact_education_yearly · fact_education_indicator
 ```
 
 Pour générer le graphe de lignage interactif :
@@ -340,13 +363,14 @@ dbt docs serve --profiles-dir .
 
 | Table | Partitionnement | Clustering | Justification |
 |-------|-----------------|------------|---------------|
-| `rdc_energy_raw.owid_energy` | `RANGE_BUCKET(year)` | `iso_code`, `country` | Les chargements et les requêtes de staging filtrent par période et par pays. |
-| `fact_energy_yearly` | `RANGE_BUCKET(year)` | `country_code`, `is_rdc` | La tuile temporelle filtre toujours une fenêtre d'années et la comparaison RDC vs pairs. |
-| `fact_electricity_mix` | `RANGE_BUCKET(year)` | `country_code`, `energy_source` | La tuile catégorielle lit une année, un pays focus et les sources du mix. |
+| `rdc_education_raw.wb_education` | `RANGE_BUCKET(year)` | `country_code`, `indicator_code` | Les requêtes de staging filtrent par période, par pays et par indicateur. |
+| `fact_education_yearly` | `RANGE_BUCKET(year)` | `country_code`, `is_rdc` | Les analyses filtrent une fenêtre d'années et la comparaison RDC vs pairs. |
+| `fact_education_indicator` | `RANGE_BUCKET(year)` | `country_code`, `indicator_code` | Le dashboard lit une liste de pays, une fenêtre d'années et un ou plusieurs indicateurs. |
 
 **Pourquoi c'est efficace :**
 - **Partitionnement par entier (`year`)** : la dimension temporelle du dataset est annuelle, donc le partitionnement par plage d'entiers est plus adapté qu'un partitionnement par date. Un filtre `WHERE year BETWEEN …` élimine les partitions hors période (*partition pruning*), ce qui réduit les octets scannés, donc le coût et la latence.
-- **Clustering** : les colonnes de clustering suivent l'ordre des filtres du dashboard (pays d'abord, puis RDC ou source). BigQuery ne lit que les blocs concernés.
+- **Clustering** : les colonnes de clustering suivent l'ordre des filtres du dashboard (pays d'abord, puis indicateur ou RDC). BigQuery ne lit que les blocs concernés.
+- **Mesure :** la requête de démonstration ([`inspect_cloud.py query`](orchestration/scripts/inspect_cloud.py)) sur la RDC de 2015 à 2024 ne scanne que **82 Ko**.
 
 ---
 
@@ -356,11 +380,14 @@ Les tests sont déclarés dans [`dbt/models/staging/schema.yml`](dbt/models/stag
 
 | Type de test | Appliqué sur |
 |--------------|--------------|
-| `unique` | clés de dimension (`country_code`, `date_year`, `energy_source`) et clés de substitution des faits (`energy_sk`, `mix_sk`) |
-| `not_null` | clés primaires, clés étrangères, colonnes essentielles |
-| `relationships` | faits → `dim_country`, `dim_date`, `dim_energy_source` (intégrité référentielle) |
-| `accepted_values` | `source_family` (Fossil, Renewable, Low-carbon) |
-| Test personnalisé | [`assert_rdc_has_recent_data`](dbt/tests/assert_rdc_has_recent_data.sql) : vérifie que la RDC a des données récentes |
+| `unique` | clés de dimension (`country_code`, `date_year`, `indicator_code`) et clés de substitution (`edu_sk`, `country_year_sk`) |
+| `not_null` | clés primaires, clés étrangères, valeurs des indicateurs |
+| `relationships` | faits → `dim_country`, `dim_date`, `dim_indicator` (intégrité référentielle) |
+| `accepted_values` | `theme` (7 thèmes), `education_level` (5 niveaux), `policy_period` (3 périodes) |
+| Test personnalisé | [`assert_rdc_has_recent_data`](dbt/tests/assert_rdc_has_recent_data.sql) : la RDC doit avoir des données depuis 2015 |
+| Test personnalisé | [`assert_indicator_values_in_range`](dbt/tests/assert_indicator_values_in_range.sql) : aucune valeur négative ni taux aberrant (> 300 %) |
+
+**Résultat de `dbt build` :** 6 modèles et 32 tests de données, soit **38 nœuds en `PASS`, 0 erreur**.
 
 ---
 
@@ -370,12 +397,14 @@ Code source : [`dashboard/app.py`](dashboard/app.py) (Streamlit + Plotly).
 
 | Tuile | Type | Question métier |
 |-------|------|-----------------|
-| **1. Évolution de la production électrique** | Temporelle (courbes) | Comment la production de la RDC évolue-t-elle face à ses pairs ? |
-| **2. Mix électrique par source** | Catégorielle (barres) | Quelle est la part de l'hydro, des fossiles et des renouvelables dans le mix du pays focus ? |
+| **KPIs du pays focus** | Indicateurs clés | Achèvement du primaire, scolarisation secondaire, alphabétisation, élèves par enseignant, dépenses / PIB, avec l'écart à l'Afrique subsaharienne |
+| **1. Évolution temporelle** | Temporelle (courbes) | Comment l'indicateur choisi évolue-t-il pour la RDC, ses pairs et les références ? |
+| **2. Scolarisation par niveau d'enseignement** | Catégorielle (barres groupées) | À quel niveau (préprimaire → supérieur) les élèves décrochent-ils ? |
+| **3. Classement** | Catégorielle (barres horizontales) | Où se classe la RDC parmi ses pairs sur l'indicateur choisi ? |
 
-**Filtres interactifs :** sélection des pays africains comparés, période (curseur d'années), pays focus et année du mix.
+**Filtres interactifs :** pays africains comparés, période (curseur d'années), pays focus, affichage des références (Afrique subsaharienne, Monde), indicateur et année de référence.
 
-**Source de données :** les marts dbt dans BigQuery, avec un repli automatique sur le Parquet local (`data/owid_energy.parquet`) si BigQuery n'est pas joignable.
+**Source de données :** les marts dbt dans BigQuery, avec un repli automatique sur le Parquet local (`data/wb_education.parquet`) si BigQuery n'est pas joignable.
 
 **Dashboard en ligne :** <https://examenbigdata-nedu8nv5ins9xt59vkpcq6.streamlit.app/>
 
@@ -481,9 +510,9 @@ Ressources créées :
 
 | Ressource | Nom |
 |-----------|-----|
-| Bucket GCS | `rdc-energy-datalake-elie` |
-| Dataset BigQuery (raw) | `rdc_energy_raw` |
-| Dataset BigQuery (marts) | `rdc_energy_dbt` |
+| Bucket GCS | `rdc-education-datalake-elie` |
+| Dataset BigQuery (raw) | `rdc_education_raw` |
+| Dataset BigQuery (marts) | `rdc_education_dbt` |
 
 ### 11.6 Étape 5 — Exécuter le pipeline
 
@@ -493,21 +522,21 @@ Ressources créées :
 python orchestration/scripts/run_local_pipeline.py --step all
 ```
 
-Cette commande télécharge les données, les convertit en Parquet, les envoie sur GCS, les charge dans BigQuery, puis lance `dbt build`.
+Cette commande interroge l'API Banque mondiale, convertit les données en Parquet, les envoie sur GCS, les charge dans BigQuery, puis lance `dbt build`.
 
 **Option B : orchestration Kestra (mode production)**
 
 ```bash
 # 1. Préparer les plugins Kestra 1.1.x → voir kestra-plugins/README.md
 # 2. Construire l'image d'ingestion et démarrer Kestra
-docker build -t rdc-energy-ingest:1.0 -f orchestration/docker/ingest.Dockerfile orchestration/docker
+docker build -t rdc-education-ingest:1.0 -f orchestration/docker/ingest.Dockerfile orchestration/docker
 docker compose up -d
 ```
 
 1. Ouvrir l'UI Kestra : <http://localhost:8080> (identifiants définis dans `docker-compose.yml`)
 2. Configurer les KV Store (projet, bucket, clé GCP) → [`config/kestra_setup.md`](config/kestra_setup.md)
 3. Importer les flows de `orchestration/flows/`
-4. Déposer les fichiers dbt dans le namespace `rdc.energy`
+4. Déposer les fichiers dbt dans le namespace `rdc.education`
 5. Exécuter le flow **`03_pipeline_e2e`**
 
 > Les plugins GCP, dbt et Python doivent être épinglés en **1.1.x** : `LATEST` pointe vers des plugins 2.x incompatibles avec l'image `kestra/kestra:v1.1-no-plugins`.
@@ -553,7 +582,7 @@ cd terraform && terraform destroy
 | `make terraform-init` | `terraform init` |
 | `make terraform-apply` | Provisionne GCS et BigQuery |
 | `make terraform-destroy` | Détruit l'infrastructure |
-| `make ingest` | OWID → Parquet → GCS → BigQuery raw |
+| `make ingest` | API Banque mondiale → Parquet → GCS → BigQuery raw |
 | `make dbt-deps` / `make dbt-build` / `make dbt-test` | Cycle dbt |
 | `make pipeline` | Pipeline complet (ingestion + dbt) |
 | `make dashboard` | Lance Streamlit |
@@ -588,7 +617,7 @@ Le workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) se déclenche
 │   └── kestra_setup.md            # Configuration KV Store Kestra
 ├── dbt/
 │   ├── models/
-│   │   ├── staging/               # sources.yml, stg_energy_owid, tests
+│   │   ├── staging/               # sources.yml, stg_wb_education, tests
 │   │   └── marts/                 # dim_*, fact_*, tests
 │   ├── tests/                     # Tests SQL personnalisés
 │   ├── macros/
@@ -598,7 +627,7 @@ Le workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) se déclenche
 ├── orchestration/
 │   ├── flows/                     # DAGs Kestra (01, 02, 03)
 │   ├── docker/                    # Image d'ingestion
-│   └── scripts/                   # Ingestion, chargement BQ, pipeline local
+│   └── scripts/                   # Ingestion, chargement BQ, pipeline local, inspection Cloud
 ├── terraform/                     # main.tf, variables.tf, outputs.tf
 ├── dashboard/                     # Application Streamlit + générateur de secrets
 ├── .streamlit/                    # config.toml + secrets.toml.example
@@ -633,13 +662,14 @@ Le workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) se déclenche
 ## 16. Limites et perspectives
 
 **Limites**
-- Les données OWID sont **annuelles** : il n'y a pas d'analyse infra-annuelle possible.
-- L'indicateur d'accès à l'électricité (`electricity_access`) n'est plus publié. Nous utilisons des proxys.
-- La couverture des petites sources (solaire, éolien) est incomplète pour certains pays africains avant 2010.
+- Les statistiques éducatives sont **lacunaires** : enquêtes non annuelles, publication avec un à trois ans de retard. Les comparaisons se font donc sur la dernière valeur publiée.
+- Les taux **bruts** de scolarisation peuvent dépasser 100 % (élèves hors âge officiel) : ils mesurent l'effort d'accueil, pas la scolarisation de chaque enfant.
+- Les données nationales masquent les **inégalités entre provinces**, très fortes en RDC (Kinshasa contre l'Est du pays).
 
 **Perspectives**
-- Ajouter des données d'accès à l'électricité de la **Banque mondiale (WDI)** pour mesurer le taux d'électrification.
-- Construire un modèle de **prévision de la production avec BigQuery ML** (`ARIMA_PLUS`).
+- Ajouter les données **par sexe** et **par milieu** (urbain / rural) de l'Institut de statistique de l'UNESCO.
+- Croiser avec les **acquis d'apprentissage** (PASEC, pauvreté des apprentissages de la Banque mondiale).
+- Construire un modèle de **projection avec BigQuery ML** (`ARIMA_PLUS`) pour estimer l'atteinte de l'ODD 4 en 2030.
 - Étendre la CI : tests `pytest` des scripts d'ingestion et `dbt build` sur un dataset de CI.
 
 ---
@@ -647,7 +677,7 @@ Le workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) se déclenche
 ## 17. Intégrité académique et attributions
 
 - Le code de ce dépôt a été écrit par les membres du groupe dans le cadre du Capstone UPC 2026.
-- **Données :** *Our World in Data – Energy*, Hannah Ritchie, Pablo Rosado, Max Roser, licence **CC BY 4.0**, <https://github.com/owid/energy-data>.
+- **Données :** Banque mondiale, *World Development Indicators* et *EdStats* (indicateurs éducation issus de l'Institut de statistique de l'UNESCO), licence **CC BY 4.0**, <https://data.worldbank.org>.
 - **Outils open source :** Terraform, Kestra, dbt (`dbt_utils`), Streamlit, Plotly, pandas, pyarrow.
 - Aucune réutilisation du jeu de données NYC Taxi.
 
@@ -655,7 +685,7 @@ Le workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) se déclenche
 
 <div align="center">
 
-**RDC Energy Analytics** — Capstone Big Data & Data Engineering
+**RDC Education Analytics** — Capstone Big Data & Data Engineering
 Paul STRATEGIE · Ivette KANKU · David OWETESHE — M1 Data Science & IA
 Université Protestante au Congo — 2026
 

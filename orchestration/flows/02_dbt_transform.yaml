@@ -1,5 +1,5 @@
 id: 02_dbt_transform
-namespace: rdc.energy
+namespace: rdc.education
 description: |
   Exécute dbt deps + dbt build sur BigQuery (staging → dimensions → faits + tests).
 
@@ -36,7 +36,7 @@ tasks:
       - dbt deps
       - "{{ inputs.dbt_command }}"
     profiles: |
-      rdc_energy:
+      rdc_education:
         target: prod
         outputs:
           prod:

@@ -4,7 +4,7 @@ Inspection du Cloud depuis le terminal (sans console web ni gcloud).
 Usage :
     python orchestration/scripts/inspect_cloud.py gcs      # Data Lake : objets du bucket GCS
     python orchestration/scripts/inspect_cloud.py bq       # Warehouse : tables, partition, clustering
-    python orchestration/scripts/inspect_cloud.py query    # Requête de démo : production RDC
+    python orchestration/scripts/inspect_cloud.py query    # Requête de démo : indicateurs RDC
     python orchestration/scripts/inspect_cloud.py all      # Tout
 
 Authentification : clé du compte de service (GOOGLE_APPLICATION_CREDENTIALS dans .env).
@@ -23,10 +23,10 @@ ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(ROOT / ".env")
 
 PROJECT = os.getenv("GCP_PROJECT_ID", "project-0b3bad03-dba0-4bba-ac3")
-BUCKET = os.getenv("GCP_BUCKET_NAME", "rdc-energy-datalake-elie")
+BUCKET = os.getenv("GCP_BUCKET_NAME", "rdc-education-datalake-elie")
 DATASETS = [
-    os.getenv("GCP_BQ_DATASET_RAW", "rdc_energy_raw"),
-    os.getenv("GCP_BQ_DATASET_DBT", "rdc_energy_dbt"),
+    os.getenv("GCP_BQ_DATASET_RAW", "rdc_education_raw"),
+    os.getenv("GCP_BQ_DATASET_DBT", "rdc_education_dbt"),
 ]
 LOCATION = os.getenv("GCP_LOCATION", "EU")
 
@@ -78,20 +78,29 @@ def show_bq() -> None:
 
 
 def show_query() -> None:
-    title("REQUÊTE DE DÉMO — production électrique de la RDC (TWh)")
+    title("REQUÊTE DE DÉMO — éducation en RDC (2015-2024)")
     client = bigquery.Client(project=PROJECT)
     sql = f"""
-        select year, round(electricity_generation_twh, 2) as production_twh,
-               round(hydro_share_elec_pct, 1) as part_hydro_pct
-        from `{PROJECT}.{DATASETS[1]}.fact_energy_yearly`
-        where country_code = 'COD' and year between 2018 and 2023
+        select year,
+               round(primary_gross_enrollment_pct, 1) as scol_primaire,
+               round(primary_completion_pct, 1) as achevement_primaire,
+               round(pupil_teacher_ratio_primary, 1) as eleves_par_enseignant
+        from `{PROJECT}.{DATASETS[1]}.fact_education_yearly`
+        where country_code = 'COD' and year between 2015 and 2024
         order by year
     """
     job = client.query(sql, location=LOCATION)
     rows = list(job.result())
-    print(f"  {'Année':<8}{'Production (TWh)':>18}{'Part hydro (%)':>18}")
+
+    def fmt(value) -> str:
+        return "-" if value is None else f"{value}"
+
+    print(f"  {'Année':<8}{'Scol. primaire %':>18}{'Achèvement %':>15}{'Élèves/ens.':>14}")
     for row in rows:
-        print(f"  {row.year:<8}{row.production_twh:>18}{row.part_hydro_pct:>18}")
+        print(
+            f"  {row.year:<8}{fmt(row.scol_primaire):>18}"
+            f"{fmt(row.achevement_primaire):>15}{fmt(row.eleves_par_enseignant):>14}"
+        )
     scanned = (job.total_bytes_processed or 0) / 1_000
     print(f"\n  Octets scannés : {scanned:.1f} Ko (partition pruning sur year)")
 

@@ -2,26 +2,28 @@ version: 2
 
 sources:
   - name: raw
-    description: Données brutes OWID Energy chargées depuis GCS vers BigQuery
+    description: Données brutes Banque mondiale (WDI / EdStats) chargées depuis GCS vers BigQuery
     database: "{{ env_var('GCP_PROJECT_ID', 'project-0b3bad03-dba0-4bba-ac3') }}"
-    schema: "{{ env_var('GCP_BQ_DATASET_RAW', 'rdc_energy_raw') }}"
+    schema: "{{ env_var('GCP_BQ_DATASET_RAW', 'rdc_education_raw') }}"
     tables:
-      - name: owid_energy
+      - name: wb_education
         description: |
-          Snapshot OWID Energy (pays × année) avec indicateurs de production
-          électrique, mix énergétique et émissions GES.
+          Indicateurs éducation de la Banque mondiale au format long
+          (pays × indicateur × année), enrichis des métadonnées pays.
         columns:
-          - name: country
-            description: Nom du pays / entité géographique
+          - name: country_code
+            description: Code ISO alpha-3 (ou code d'agrégat Banque mondiale, ex. SSF)
+          - name: country_name
+            description: Nom du pays / de l'agrégat
+          - name: region
+            description: Région Banque mondiale (vide pour les agrégats)
+          - name: income_group
+            description: Groupe de revenu Banque mondiale
+          - name: is_aggregate
+            description: Vrai pour les agrégats régionaux / mondiaux
+          - name: indicator_code
+            description: Code WDI de l'indicateur (ex. SE.PRM.CMPT.ZS)
           - name: year
-            description: Année de observation
-          - name: iso_code
-            description: Code ISO alpha-3
-          - name: electricity_generation
-            description: Production électrique totale (TWh)
-          - name: renewables_share_elec
-            description: Part des renouvelables dans l'électricité (%)
-          - name: fossil_share_elec
-            description: Part des fossiles dans l'électricité (%)
-          - name: greenhouse_gas_emissions
-            description: Émissions de gaz à effet de serre liées à l'énergie
+            description: Année d'observation
+          - name: value
+            description: Valeur de l'indicateur
