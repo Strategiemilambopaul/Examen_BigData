@@ -2,10 +2,12 @@
 RDC Education Analytics — Dashboard décisionnel (Streamlit)
 Capstone UPC 2026 — Big Data Analytics
 
-Tuiles (grille examen : au moins une temporelle et une catégorielle) :
+Onglets (grille examen : au moins une tuile temporelle et une catégorielle) :
+0. Synthèse — tableau de bord du pays focus face aux références, sur tous les indicateurs
 1. Évolution temporelle — un indicateur éducation, RDC vs pairs et références
 2. Distribution catégorielle — scolarisation par niveau d'enseignement
-3. Classement — position de la RDC parmi les pays sélectionnés
+3. Classement et carte — position du pays focus parmi les pairs et en Afrique
+4. Données — couverture des séries et export CSV
 
 Source privilégiée : marts dbt dans BigQuery (fact_education_indicator).
 Fallback local : data/wb_education.parquet (après ingestion).
@@ -92,7 +94,7 @@ KPI_SHORT = {
 }
 KPI_CODES = list(KPI_SHORT)
 
-st.set_page_config(page_title="RDC Education Analytics", layout="wide")
+st.set_page_config(page_title="RDC Education Analytics", page_icon="🎓", layout="wide")
 
 
 @st.cache_resource
@@ -177,23 +179,53 @@ def fmt(value: float, unit: str) -> str:
 
 
 # -----------------------------------------------------------------------------
-# En-tête
+# Couleurs : chaque pays garde sa couleur, quel que soit le graphique
 # -----------------------------------------------------------------------------
-st.title("RDC Education Analytics")
-st.markdown(
-    """
-    **Problématique** — Le système éducatif de la République Démocratique du Congo progresse-t-il
-    aussi vite que celui de ses pairs africains ? Accès (scolarisation par niveau), achèvement,
-    alphabétisation, encadrement (élèves par enseignant) et financement public.
-    Source : *Banque mondiale — World Development Indicators / EdStats* (CC BY 4.0).
-    """
-)
+FOCUS_COLOR = "#257de0"
+PEER_PALETTE = ["#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
+OVERFLOW_COLOR = "#b5b5b5"
+BENCH_COLORS = {"SSF": "#5f5f5f", "WLD": "#9a9a9a"}
+MAP_SCALE = ["#d6e6f8", "#7fb2ea", "#257de0", "#0b3d7a"]  # séquentiel, une seule teinte
+REFORM_YEAR = 2019  # gratuité de l'enseignement primaire en RDC
 
+
+def color_map(selected: list[str], focus: str, names: dict) -> dict[str, str]:
+    """Couleur par nom de pays : focus en bleu, pairs dans un ordre fixe, références en gris."""
+    peers = [c for c in selected if c != focus and c not in BENCHMARKS]
+    mapping = {names.get(focus, focus): FOCUS_COLOR}
+    for i, code in enumerate(peers):
+        mapping[names.get(code, code)] = PEER_PALETTE[i] if i < len(PEER_PALETTE) else OVERFLOW_COLOR
+    for code, label in BENCHMARKS.items():
+        mapping[label] = BENCH_COLORS[code]
+    return mapping
+
+
+def style_figure(fig, height: int = 440):
+    fig.update_layout(
+        height=height,
+        margin=dict(l=10, r=10, t=60, b=10),
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0, title_text=""),
+        font=dict(size=13),
+        plot_bgcolor="white",
+    )
+    fig.update_xaxes(showgrid=False, linecolor="#d0d0d0")
+    fig.update_yaxes(gridcolor="#eeeeee", zeroline=False)
+    return fig
+
+
+def status(value: float, ref: float, higher_is_better: bool) -> str:
+    better = value >= ref if higher_is_better else value <= ref
+    return "🟢 Au-dessus" if better else "🔴 En dessous"
+
+
+# -----------------------------------------------------------------------------
+# Source de données
+# -----------------------------------------------------------------------------
 use_bq = bigquery_ready()
 local_df = load_local_parquet()
 
 if use_bq:
-    st.success("Source : BigQuery (marts dbt)")
+    source_label = "BigQuery (marts dbt)"
     countries_df = run_query(
         f"""
         select country_code, country_name
@@ -203,16 +235,14 @@ if use_bq:
         """
     )
 elif local_df is not None:
-    st.info(
-        "BigQuery indisponible — affichage local à partir de `data/wb_education.parquet`. "
-        "Pour la démo examen : Terraform + pipeline + dbt puis relancer le dashboard."
-    )
+    source_label = "Parquet local (repli)"
     countries_df = (
         local_df[local_df["country_code"].isin(AFRICA_ISO)][["country_code", "country_name"]]
         .drop_duplicates("country_code")
         .sort_values("country_name")
     )
 else:
+    st.title("RDC Education Analytics")
     if BQ_ERROR:
         st.error(f"Connexion BigQuery impossible — {BQ_ERROR}")
     st.error(
@@ -228,30 +258,51 @@ available = countries_df["country_code"].tolist()
 default_selection = [c for c in PEER_DEFAULT if c in available] or available[:5]
 
 # -----------------------------------------------------------------------------
-# Filtres
+# Filtres (barre latérale)
 # -----------------------------------------------------------------------------
-col_f1, col_f2, col_f3, col_f4 = st.columns([3, 2, 2, 2])
-with col_f1:
+with st.sidebar:
+    st.header("Filtres")
     selected = st.multiselect(
-        "Pays (Afrique)",
+        "Pays africains comparés",
         options=available,
         default=default_selection,
-        format_func=lambda c: f"{c} — {names.get(c, c)}",
+        format_func=lambda c: f"{names.get(c, c)} ({c})",
+        help="Au-delà de 8 pays, les pays supplémentaires sont affichés en gris.",
     )
-with col_f2:
-    year_min, year_max = st.slider("Période", 1990, 2024, (2000, 2024))
-with col_f3:
+    focus_options = selected or [FOCUS]
     focus = st.selectbox(
         "Pays focus",
-        options=selected or [FOCUS],
-        index=(selected or [FOCUS]).index(FOCUS) if FOCUS in (selected or [FOCUS]) else 0,
+        options=focus_options,
+        index=focus_options.index(FOCUS) if FOCUS in focus_options else 0,
         format_func=lambda c: names.get(c, c),
     )
-with col_f4:
-    show_bench = st.checkbox("Références : Afrique subsaharienne et Monde", value=True)
+    year_min, year_max = st.slider("Période", 1990, 2024, (2000, 2024))
+    show_bench = st.toggle("Afficher Afrique subsaharienne et Monde", value=True)
+
+    st.divider()
+    if use_bq:
+        st.success(f"Source : {source_label}", icon="✅")
+    else:
+        st.info(f"Source : {source_label}", icon="💾")
+        if BQ_ERROR:
+            with st.expander("Pourquoi pas BigQuery ?"):
+                st.caption(BQ_ERROR)
+    st.caption(
+        "Banque mondiale — World Development Indicators / EdStats (CC BY 4.0). "
+        "Les enquêtes éducation ne sont pas annuelles : chaque valeur affiche son année."
+    )
+
+# -----------------------------------------------------------------------------
+# En-tête
+# -----------------------------------------------------------------------------
+st.title("🎓 RDC Education Analytics")
+st.markdown(
+    "Le système éducatif de la **République Démocratique du Congo** progresse-t-il aussi vite que "
+    "celui de ses pairs africains ? Accès, achèvement, alphabétisation, encadrement et financement."
+)
 
 if not selected:
-    st.warning("Sélectionnez au moins un pays.")
+    st.warning("Sélectionnez au moins un pays dans la barre latérale.")
     st.stop()
 
 # Les références sont toujours chargées : elles servent aussi aux écarts des KPIs
@@ -278,139 +329,345 @@ else:
 
 data["country_name"] = data["country_code"].map(names).fillna(data["country_code"])
 latest = latest_values(data, year_max)
+series_codes = selected + (list(BENCHMARKS) if show_bench else [])
+colors = color_map(selected, focus, names)
+focus_name = names.get(focus, focus)
 
 # -----------------------------------------------------------------------------
-# KPIs du pays focus (dernière valeur disponible, écart à l'Afrique subsaharienne)
+# KPIs du pays focus (dernière valeur, écart à l'Afrique subsaharienne, tendance)
 # -----------------------------------------------------------------------------
-st.subheader(f"Indicateurs clés — {names.get(focus, focus)}")
+st.subheader(f"Indicateurs clés — {focus_name}")
 kpi_cols = st.columns(len(KPI_CODES))
 for col, code in zip(kpi_cols, KPI_CODES):
     label, _, _, unit, higher_is_better = INDICATORS[code]
-    row = latest[(latest["country_code"] == focus) & (latest["indicator_code"] == code)]
+    hist = data[(data["country_code"] == focus) & (data["indicator_code"] == code)].sort_values("year")
     ref = latest[(latest["country_code"] == "SSF") & (latest["indicator_code"] == code)]
-    if row.empty:
-        col.metric(KPI_SHORT[code], "N/A")
-        col.caption("Aucune donnée sur la période")
-        continue
-    value, year = float(row["value"].iloc[0]), int(row["year"].iloc[0])
-    delta = None
-    if not ref.empty and focus != "SSF":
-        gap = value - float(ref["value"].iloc[0])
-        delta = f"{gap:+.1f} vs Afr. subsah."
-    col.metric(
-        KPI_SHORT[code],
-        fmt(value, unit),
-        delta=delta,
-        delta_color="normal" if higher_is_better else "inverse",
-        help=f"{label} — dernière valeur publiée sur la période choisie (les enquêtes ne sont pas annuelles).",
+    with col.container(border=True):
+        if hist.empty:
+            st.metric(KPI_SHORT[code], "N/A", help=label)
+            st.caption("Aucune donnée sur la période")
+            continue
+        value, year = float(hist["value"].iloc[-1]), int(hist["year"].iloc[-1])
+        delta = None
+        if not ref.empty and focus != "SSF":
+            delta = f"{value - float(ref['value'].iloc[0]):+.1f} vs Afr. subsah."
+        st.metric(
+            KPI_SHORT[code],
+            fmt(value, unit),
+            delta=delta,
+            delta_color="normal" if higher_is_better else "inverse",
+            help=f"{label} — dernière valeur publiée sur la période (les enquêtes ne sont pas annuelles).",
+            chart_data=hist["value"].round(2).tolist() if len(hist) > 1 else None,
+            chart_type="line",
+        )
+        st.caption(f"Donnée {year} · {len(hist)} année(s) publiée(s)")
+
+tab_synth, tab_time, tab_levels, tab_rank, tab_data = st.tabs(
+    ["📋 Synthèse", "📈 Évolution", "🏫 Niveaux d'enseignement", "🏆 Classement et carte", "🗂️ Données"]
+)
+
+# -----------------------------------------------------------------------------
+# Onglet 0 — synthèse : pays focus vs références sur tous les indicateurs
+# -----------------------------------------------------------------------------
+with tab_synth:
+    st.markdown(
+        f"**{focus_name}** face à l'Afrique subsaharienne, au Monde et à la médiane des pays "
+        f"sélectionnés — dernière valeur publiée jusqu'en {year_max}."
     )
-    col.caption(f"Donnée {year}")
-
-st.divider()
+    peers_only = [c for c in selected if c != focus]
+    rows = []
+    for code, (label, _, _, unit, hib) in INDICATORS.items():
+        cell = latest[latest["indicator_code"] == code].set_index("country_code")
+        if focus not in cell.index:
+            continue
+        v = float(cell.loc[focus, "value"])
+        ssf = float(cell.loc["SSF", "value"]) if "SSF" in cell.index else None
+        wld = float(cell.loc["WLD", "value"]) if "WLD" in cell.index else None
+        peer_vals = cell.loc[cell.index.intersection(peers_only), "value"]
+        rows.append(
+            {
+                "Indicateur": label,
+                "Année": int(cell.loc[focus, "year"]),
+                focus_name: v,
+                "Afr. subsah.": ssf,
+                "Monde": wld,
+                "Médiane pairs": float(peer_vals.median()) if len(peer_vals) else None,
+                "Écart vs Afr. subsah.": (v - ssf) if ssf is not None else None,
+                "Position": status(v, ssf, hib) if ssf is not None else "—",
+                "Sens": "↑ plus haut = mieux" if hib else "↓ plus bas = mieux",
+            }
+        )
+    if not rows:
+        st.warning("Aucune donnée pour le pays focus sur cette période.")
+    else:
+        synth = pd.DataFrame(rows)
+        n_above = int(synth["Position"].str.startswith("🟢").sum())
+        n_rated = int((synth["Position"] != "—").sum())
+        st.metric(
+            "Indicateurs où le pays focus fait mieux que l'Afrique subsaharienne",
+            f"{n_above} / {n_rated}",
+        )
+        num = st.column_config.NumberColumn(format="%.1f")
+        st.dataframe(
+            synth,
+            hide_index=True,
+            width="stretch",
+            column_config={
+                "Année": st.column_config.NumberColumn(format="%d"),
+                focus_name: num,
+                "Afr. subsah.": num,
+                "Monde": num,
+                "Médiane pairs": num,
+                "Écart vs Afr. subsah.": st.column_config.NumberColumn(format="%+.1f"),
+            },
+        )
+        st.caption(
+            "La colonne Position tient compte du sens de lecture : pour les élèves par enseignant "
+            "ou les enfants non scolarisés, une valeur plus basse est meilleure."
+        )
 
 # -----------------------------------------------------------------------------
-# Tuile 1 — évolution temporelle
+# Onglet 1 — évolution temporelle
 # -----------------------------------------------------------------------------
-st.subheader("1. Évolution temporelle")
 indicator_options = [c for c in INDICATORS if c in set(data["indicator_code"])]
-chosen = st.selectbox(
-    "Indicateur",
-    options=indicator_options,
-    index=indicator_options.index("SE.PRM.CMPT.ZS") if "SE.PRM.CMPT.ZS" in indicator_options else 0,
-    format_func=lambda c: INDICATORS[c][0],
-)
-series_codes = selected + (list(BENCHMARKS) if show_bench else [])
-series = data[(data["indicator_code"] == chosen) & data["country_code"].isin(series_codes)].sort_values("year")
-fig_time = px.line(
-    series,
-    x="year",
-    y="value",
-    color="country_name",
-    markers=True,
-    labels={"year": "Année", "value": INDICATORS[chosen][0], "country_name": "Pays"},
-    title=f"{INDICATORS[chosen][0]} — {names.get(focus, focus)} vs pairs africains",
-)
-fig_time.update_traces(connectgaps=True)
-# Références (Afrique subsaharienne, Monde) en pointillés ; pays focus en trait épais
-for trace in fig_time.data:
-    if trace.name in BENCHMARKS.values():
-        trace.line.dash = "dot"
-    if trace.name == names.get(focus):
-        trace.line.width = 4
-fig_time.update_layout(legend_title_text="Pays", hovermode="x unified")
-st.plotly_chart(fig_time, width="stretch")
-st.caption(
-    "Lecture métier : les points marquent les années réellement publiées ; les segments relient "
-    "des enquêtes parfois espacées de plusieurs années. En RDC, la gratuité de l'enseignement "
-    "primaire (2019) se lit dans la hausse de la scolarisation et du nombre d'élèves par enseignant."
-)
-
-# -----------------------------------------------------------------------------
-# Tuile 2 — distribution catégorielle par niveau d'enseignement
-# -----------------------------------------------------------------------------
-st.subheader("2. Distribution catégorielle — scolarisation par niveau d'enseignement")
-ref_year = st.slider("Année de référence (dernière donnée disponible jusqu'à)", year_min, year_max, year_max)
-levels = latest_values(data[data["indicator_code"].isin(ENROLLMENT_BY_LEVEL)], ref_year)
-levels = levels[levels["country_code"].isin(series_codes)].sort_values(["level_order", "country_name"])
-if levels.empty:
-    st.warning("Aucune donnée de scolarisation sur cette période.")
-else:
-    levels["annee"] = levels["year"].astype(int).astype(str)
-    fig_cat = px.bar(
-        levels,
-        x="education_level",
-        y="value",
-        color="country_name",
-        barmode="group",
-        hover_data={"annee": True, "education_level": False},
-        labels={
-            "education_level": "Niveau d'enseignement",
-            "value": "Taux brut de scolarisation (%)",
-            "country_name": "Pays",
-            "annee": "Année",
-        },
-        title=f"Taux brut de scolarisation par niveau — dernière valeur ≤ {ref_year}",
+with tab_time:
+    chosen = st.selectbox(
+        "Indicateur",
+        options=indicator_options,
+        index=indicator_options.index("SE.PRM.CMPT.ZS") if "SE.PRM.CMPT.ZS" in indicator_options else 0,
+        format_func=lambda c: INDICATORS[c][0],
+        key="indicator",
     )
-    fig_cat.add_hline(y=100, line_dash="dot", line_color="grey", annotation_text="100 %")
-    st.plotly_chart(fig_cat, width="stretch")
+    series = data[(data["indicator_code"] == chosen) & data["country_code"].isin(series_codes)].sort_values("year")
+    if series.empty:
+        st.warning("Aucune donnée pour cet indicateur sur la période.")
+    else:
+        fig_time = px.line(
+            series,
+            x="year",
+            y="value",
+            color="country_name",
+            color_discrete_map=colors,
+            markers=True,
+            labels={"year": "Année", "value": INDICATORS[chosen][0], "country_name": "Pays"},
+            title=f"{INDICATORS[chosen][0]} — {focus_name} vs pairs africains",
+        )
+        fig_time.update_traces(connectgaps=True, line=dict(width=2), marker=dict(size=8))
+        # Références en pointillés ; pays focus en trait épais, dessiné au premier plan
+        for trace in fig_time.data:
+            if trace.name in BENCHMARKS.values():
+                trace.line.dash = "dot"
+            if trace.name == focus_name:
+                trace.line.width = 4
+        fig_time.data = tuple(sorted(fig_time.data, key=lambda t: t.name == focus_name))
+        if focus == FOCUS and year_min <= REFORM_YEAR <= year_max:
+            fig_time.add_vline(x=REFORM_YEAR, line_dash="dash", line_color="#999999")
+            fig_time.add_annotation(
+                x=REFORM_YEAR, y=1, yref="paper", text="Gratuité du primaire (2019)",
+                showarrow=False, xanchor="left", xshift=6, font=dict(color="#666666", size=12),
+            )
+        fig_time.update_layout(hovermode="x unified")
+        st.plotly_chart(style_figure(fig_time, 480), width="stretch")
+
+        # Variation du pays focus sur la période
+        fs = series[series["country_code"] == focus]
+        if len(fs) >= 2:
+            first, last = fs.iloc[0], fs.iloc[-1]
+            change = float(last["value"]) - float(first["value"])
+            unit = INDICATORS[chosen][3]
+            st.info(
+                f"**{focus_name}** : {fmt(first['value'], unit)} en {int(first['year'])} → "
+                f"{fmt(last['value'], unit)} en {int(last['year'])} ({change:+.1f})."
+            )
     st.caption(
-        "Un taux brut supérieur à 100 % traduit des élèves plus âgés que l'âge officiel "
-        "(redoublements, rattrapage). L'entonnoir préprimaire → supérieur montre où les élèves décrochent."
+        "Les points marquent les années réellement publiées ; les segments relient des enquêtes "
+        "parfois espacées de plusieurs années. En RDC, la gratuité de l'enseignement primaire (2019) "
+        "se lit dans la hausse de la scolarisation et du nombre d'élèves par enseignant."
     )
 
 # -----------------------------------------------------------------------------
-# Tuile 3 — classement sur l'indicateur choisi
+# Onglet 2 — distribution catégorielle par niveau d'enseignement
 # -----------------------------------------------------------------------------
-st.subheader("3. Classement — dernière valeur disponible")
-rank = latest[(latest["indicator_code"] == chosen) & latest["country_code"].isin(series_codes)].copy()
-if rank.empty:
-    st.warning("Aucune valeur pour cet indicateur.")
-else:
-    higher_is_better = INDICATORS[chosen][4]
-    rank = rank.sort_values("value", ascending=higher_is_better)
-    rank["groupe"] = rank["country_code"].map(
-        lambda c: "Pays focus" if c == focus else ("Référence" if c in BENCHMARKS else "Pairs")
+with tab_levels:
+    ref_year = st.slider(
+        "Année de référence (dernière donnée disponible jusqu'à)", year_min, year_max, year_max
     )
-    rank["etiquette"] = rank.apply(lambda r: f"{fmt(r['value'], r['unit'])} ({int(r['year'])})", axis=1)
-    fig_rank = px.bar(
-        rank,
-        x="value",
-        y="country_name",
-        orientation="h",
-        color="groupe",
-        text="etiquette",
-        color_discrete_map={"Pays focus": "#0B5FA5", "Pairs": "#9DB9D5", "Référence": "#F2A541"},
-        labels={"value": INDICATORS[chosen][0], "country_name": "", "groupe": ""},
-        title=f"{INDICATORS[chosen][0]} — {'plus haut = mieux' if higher_is_better else 'plus bas = mieux'}",
-    )
-    fig_rank.update_traces(textposition="outside", cliponaxis=False)
-    # Meilleur pays en haut, quel que soit le groupe de couleur
-    fig_rank.update_yaxes(categoryorder="total ascending" if higher_is_better else "total descending")
-    st.plotly_chart(fig_rank, width="stretch")
+    levels = latest_values(data[data["indicator_code"].isin(ENROLLMENT_BY_LEVEL)], ref_year)
+    levels = levels[levels["country_code"].isin(series_codes)].sort_values(["level_order", "country_name"])
+    if levels.empty:
+        st.warning("Aucune donnée de scolarisation sur cette période.")
+    else:
+        levels["annee"] = levels["year"].astype(int).astype(str)
+        country_order = [names.get(c, c) for c in series_codes]
+        fig_cat = px.bar(
+            levels,
+            x="education_level",
+            y="value",
+            color="country_name",
+            color_discrete_map=colors,
+            category_orders={
+                "education_level": ["Préprimaire", "Primaire", "Secondaire", "Supérieur"],
+                "country_name": country_order,
+            },
+            barmode="group",
+            hover_data={"annee": True, "education_level": False},
+            labels={
+                "education_level": "Niveau d'enseignement",
+                "value": "Taux brut de scolarisation (%)",
+                "country_name": "Pays",
+                "annee": "Année",
+            },
+            title=f"Taux brut de scolarisation par niveau — dernière valeur ≤ {ref_year}",
+        )
+        fig_cat.update_layout(bargap=0.2, bargroupgap=0.08)
+        fig_cat.add_hline(y=100, line_dash="dot", line_color="grey", annotation_text="100 %")
+        st.plotly_chart(style_figure(fig_cat, 480), width="stretch")
+        st.caption(
+            "Un taux brut supérieur à 100 % traduit des élèves plus âgés que l'âge officiel "
+            "(redoublements, rattrapage). L'entonnoir préprimaire → supérieur montre où les élèves décrochent."
+        )
 
-with st.expander("Données détaillées (format long)"):
-    st.dataframe(
-        data[["country_code", "country_name", "year", "indicator_code", "indicator_label_fr", "value"]]
-        .sort_values(["country_code", "indicator_code", "year"]),
-        width="stretch",
+        # Taux de passage d'un niveau au suivant pour le pays focus
+        fl = levels[levels["country_code"] == focus].set_index("education_level")["value"]
+        steps = [("Primaire", "Secondaire"), ("Secondaire", "Supérieur")]
+        cols = st.columns(len(steps))
+        for col, (a, b) in zip(cols, steps):
+            if a in fl.index and b in fl.index and fl[a] > 0:
+                col.metric(
+                    f"{focus_name} : ratio {b.lower()} / {a.lower()}",
+                    f"{fl[b] / fl[a] * 100:.0f} %",
+                    help="Taux brut du niveau supérieur rapporté à celui du niveau inférieur : "
+                    "approximation de la rétention d'un niveau à l'autre.",
+                )
+
+# -----------------------------------------------------------------------------
+# Onglet 3 — classement et carte
+# -----------------------------------------------------------------------------
+with tab_rank:
+    chosen_rank = st.selectbox(
+        "Indicateur",
+        options=indicator_options,
+        index=indicator_options.index(chosen) if chosen in indicator_options else 0,
+        format_func=lambda c: INDICATORS[c][0],
+        key="indicator_rank",
     )
+    label, _, _, unit, higher_is_better = INDICATORS[chosen_rank]
+    col_rank, col_map = st.columns([1, 1])
+
+    with col_rank:
+        rank = latest[(latest["indicator_code"] == chosen_rank) & latest["country_code"].isin(series_codes)].copy()
+        if rank.empty:
+            st.warning("Aucune valeur pour cet indicateur.")
+        else:
+            rank["groupe"] = rank["country_code"].map(
+                lambda c: "Pays focus" if c == focus else ("Référence" if c in BENCHMARKS else "Pairs")
+            )
+            rank["etiquette"] = rank.apply(lambda r: f"{fmt(r['value'], r['unit'])} ({int(r['year'])})", axis=1)
+            fig_rank = px.bar(
+                rank,
+                x="value",
+                y="country_name",
+                orientation="h",
+                color="groupe",
+                text="etiquette",
+                color_discrete_map={"Pays focus": FOCUS_COLOR, "Pairs": "#a9c6e8", "Référence": "#8a8a8a"},
+                labels={"value": label, "country_name": "", "groupe": ""},
+                title=f"Classement — {'plus haut = mieux' if higher_is_better else 'plus bas = mieux'}",
+            )
+            fig_rank.update_traces(textposition="outside", cliponaxis=False)
+            # Meilleur pays en haut, quel que soit le groupe de couleur
+            fig_rank.update_yaxes(categoryorder="total ascending" if higher_is_better else "total descending")
+            fig_rank.update_xaxes(range=[0, rank["value"].max() * 1.3])
+            st.plotly_chart(style_figure(fig_rank, max(360, 45 * len(rank) + 100)), width="stretch")
+
+            ranked = rank[~rank["country_code"].isin(BENCHMARKS)].sort_values("value", ascending=not higher_is_better)
+            if focus in set(ranked["country_code"]):
+                pos = ranked["country_code"].tolist().index(focus) + 1
+                st.caption(f"**{focus_name}** se classe **{pos}ᵉ sur {len(ranked)}** pays sélectionnés.")
+
+    with col_map:
+        # Carte : tous les pays africains, pas seulement la sélection
+        if use_bq:
+            africa = run_query(
+                f"""
+                select country_code, country_name, year, value
+                from {fq('fact_education_indicator')}
+                where is_africa = true and is_aggregate = false
+                  and indicator_code = '{chosen_rank}'
+                  and year between {year_min} and {year_max}
+                """
+            )
+        else:
+            africa = local_df[
+                local_df["country_code"].isin(AFRICA_ISO)
+                & (local_df["indicator_code"] == chosen_rank)
+                & local_df["year"].between(year_min, year_max)
+            ][["country_code", "country_name", "year", "value"]]
+        africa = africa.sort_values("year").groupby("country_code", as_index=False).tail(1)
+        if africa.empty:
+            st.warning("Aucune donnée africaine pour cet indicateur.")
+        else:
+            africa["year"] = africa["year"].astype(int)
+            fig_map = px.choropleth(
+                africa,
+                locations="country_code",
+                color="value",
+                hover_name="country_name",
+                hover_data={"country_code": False, "year": True, "value": ":.1f"},
+                color_continuous_scale=MAP_SCALE if higher_is_better else MAP_SCALE[::-1],
+                scope="africa",
+                labels={"value": unit, "year": "Année"},
+                title=f"Afrique — dernière valeur ≤ {year_max}",
+            )
+            focus_row = africa[africa["country_code"] == focus]
+            if not focus_row.empty:
+                fig_map.add_scattergeo(
+                    locations=[focus], text=[focus_name], mode="text",
+                    textfont=dict(size=13, color="#191919"), showlegend=False, hoverinfo="skip",
+                )
+            fig_map.update_geos(
+                showframe=False, showcoastlines=False, bgcolor="rgba(0,0,0,0)",
+                showland=True, landcolor="#e6e6e6", showcountries=True, countrycolor="white",
+            )
+            fig_map.update_layout(height=520, margin=dict(l=0, r=0, t=60, b=0))
+            st.plotly_chart(fig_map, width="stretch")
+            st.caption(
+                f"Couleur plus foncée = meilleure situation ; gris = aucune donnée. {len(africa)} pays africains ont publié "
+                "au moins une valeur sur la période."
+            )
+
+# -----------------------------------------------------------------------------
+# Onglet 4 — données : couverture et export
+# -----------------------------------------------------------------------------
+with tab_data:
+    st.markdown(f"**Couverture des séries — {focus_name}** (années publiées par indicateur)")
+    cov = data[data["country_code"] == focus]
+    if cov.empty:
+        st.warning("Aucune donnée pour le pays focus.")
+    else:
+        grid = (
+            cov.assign(publie=1)
+            .pivot_table(index="indicator_label_fr", columns="year", values="publie", aggfunc="max")
+            .reindex(columns=range(year_min, year_max + 1))
+        )
+        fig_cov = px.imshow(
+            grid.notna().astype(int),
+            color_continuous_scale=[[0, "#f1f1f1"], [1, FOCUS_COLOR]],
+            aspect="auto",
+            labels={"x": "Année", "y": "", "color": "Publié"},
+        )
+        fig_cov.update_traces(xgap=2, ygap=2, hovertemplate="%{y}<br>%{x} : %{z}<extra></extra>")
+        fig_cov.update_layout(coloraxis_showscale=False, height=40 * len(grid) + 80, margin=dict(l=10, r=10, t=10, b=10))
+        st.plotly_chart(fig_cov, width="stretch")
+        st.caption("Case bleue = valeur publiée par la Banque mondiale cette année-là.")
+
+    detail = data[["country_code", "country_name", "year", "indicator_code", "indicator_label_fr", "value"]].sort_values(
+        ["country_code", "indicator_code", "year"]
+    )
+    st.download_button(
+        "⬇️ Télécharger les données filtrées (CSV)",
+        detail.to_csv(index=False).encode("utf-8"),
+        file_name=f"rdc_education_{year_min}_{year_max}.csv",
+        mime="text/csv",
+    )
+    st.dataframe(detail, hide_index=True, width="stretch")

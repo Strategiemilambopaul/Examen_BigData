@@ -395,14 +395,16 @@ Les tests sont déclarés dans [`dbt/models/staging/schema.yml`](dbt/models/stag
 
 Code source : [`dashboard/app.py`](dashboard/app.py) (Streamlit + Plotly).
 
-| Tuile | Type | Question métier |
+| Élément | Type | Question métier |
 |-------|------|-----------------|
-| **KPIs du pays focus** | Indicateurs clés | Achèvement du primaire, scolarisation secondaire, alphabétisation, élèves par enseignant, dépenses / PIB, avec l'écart à l'Afrique subsaharienne |
-| **1. Évolution temporelle** | Temporelle (courbes) | Comment l'indicateur choisi évolue-t-il pour la RDC, ses pairs et les références ? |
-| **2. Scolarisation par niveau d'enseignement** | Catégorielle (barres groupées) | À quel niveau (préprimaire → supérieur) les élèves décrochent-ils ? |
-| **3. Classement** | Catégorielle (barres horizontales) | Où se classe la RDC parmi ses pairs sur l'indicateur choisi ? |
+| **KPIs du pays focus** | Indicateurs clés + mini-courbes | Achèvement du primaire, scolarisation secondaire, alphabétisation, élèves par enseignant, dépenses / PIB : dernière valeur, écart à l'Afrique subsaharienne et tendance |
+| **Onglet Synthèse** | Tableau de bord | Sur les 15 indicateurs, le pays focus fait-il mieux ou moins bien que l'Afrique subsaharienne, le Monde et la médiane des pairs ? |
+| **Onglet Évolution** | Temporelle (courbes) | Comment l'indicateur choisi évolue-t-il pour la RDC, ses pairs et les références ? (repère : gratuité du primaire, 2019) |
+| **Onglet Niveaux d'enseignement** | Catégorielle (barres groupées) | À quel niveau (préprimaire → supérieur) les élèves décrochent-ils ? Ratios de passage primaire → secondaire → supérieur |
+| **Onglet Classement et carte** | Catégorielle (barres horizontales) + carte | Où se classe la RDC parmi ses pairs, et dans toute l'Afrique ? |
+| **Onglet Données** | Couverture + export | Quelles années sont réellement publiées par indicateur ? Export CSV des données filtrées |
 
-**Filtres interactifs :** pays africains comparés, période (curseur d'années), pays focus, affichage des références (Afrique subsaharienne, Monde), indicateur et année de référence.
+**Filtres interactifs (barre latérale) :** pays africains comparés, pays focus, période (curseur d'années), affichage des références (Afrique subsaharienne, Monde) ; dans les onglets, indicateur et année de référence. Chaque pays garde la même couleur dans tous les graphiques.
 
 **Source de données :** les marts dbt dans BigQuery, avec un repli automatique sur le Parquet local (`data/wb_education.parquet`) si BigQuery n'est pas joignable.
 
