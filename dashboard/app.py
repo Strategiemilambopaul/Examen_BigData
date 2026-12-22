@@ -39,7 +39,13 @@ SECRETS = _cloud_secrets()
 SA_INFO = dict(SECRETS["gcp_service_account"]) if "gcp_service_account" in SECRETS else None
 
 PROJECT = SECRETS.get("GCP_PROJECT_ID") or os.getenv("GCP_PROJECT_ID", "project-0b3bad03-dba0-4bba-ac3")
-DATASET = os.getenv("GCP_BQ_DATASET_DBT", "rdc_education_dbt")
+# Streamlit Cloud expose chaque secret de premier niveau comme variable d'environnement :
+# un ancien secret GCP_BQ_DATASET_DBT masquerait le dataset éducation. Sur le Cloud
+# (clé fournie par st.secrets), seul le secret BQ_DATASET_DBT est donc pris en compte.
+if SA_INFO:
+    DATASET = SECRETS.get("BQ_DATASET_DBT", "rdc_education_dbt")
+else:
+    DATASET = os.getenv("GCP_BQ_DATASET_DBT", "rdc_education_dbt")
 CREDS = os.getenv("GOOGLE_APPLICATION_CREDENTIALS", str(ROOT / "keys" / "sa-bigdata.json"))
 creds_path = Path(CREDS)
 if not creds_path.is_absolute():
