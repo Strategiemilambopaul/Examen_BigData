@@ -120,7 +120,7 @@ L'accès au primaire a fortement progressé, mais le préprimaire et le supérie
 | **Dimension temporelle** | `year` (1990 à 2024) |
 | **Dimensions catégorielles** | pays (ISO3), région, groupe de revenu, indicateur, thème, niveau d'enseignement |
 | **Variables quantitatives** | taux de scolarisation et d'achèvement, alphabétisation, élèves par enseignant, dépenses, parité, population |
-| **Périmètre analysé** | tous les pays dans le warehouse ; dashboard centré sur les pays africains, focus sur `COD` (RDC), références `SSF` (Afrique subsaharienne) et `WLD` (Monde) |
+| **Périmètre analysé** | tous les pays dans le warehouse ; dashboard centré sur les 39 pays africains du référentiel (`africa_iso_codes` dans `dbt_project.yml`), focus sur `COD` (RDC), références `SSF` (Afrique subsaharienne) et `WLD` (Monde) |
 
 ✅ **Conformité à la règle d'exclusion :** le projet **n'utilise pas** le jeu de données NYC TLC Taxi.
 
@@ -213,7 +213,7 @@ Pour plus de détails, voir [`docs/architecture.md`](docs/architecture.md), [`do
 | Data Warehouse | **BigQuery** | Snowflake | Serverless, sans administration, partitionnement et clustering natifs, offre gratuite généreuse. |
 | Transformations | **dbt** (+ `dbt_utils`) | SQL ad hoc, Spark | SQL modulaire, tests intégrés, documentation et lignage générés automatiquement. |
 | BI | **Streamlit + Plotly** | Looker Studio, Metabase | Dashboard en code (versionné dans Git), filtres interactifs, déployable sur Streamlit Cloud. |
-| CI/CD | **GitHub Actions** | — | Validation automatique du projet dbt à chaque push. |
+| CI/CD | **GitHub Actions** | — | Validation automatique de la structure du projet dbt (`dbt parse`) à chaque push. |
 
 ---
 
@@ -233,9 +233,11 @@ Pour plus de détails, voir [`docs/architecture.md`](docs/architecture.md), [`do
 
 | Flow | Description | Planification |
 |------|-------------|---------------|
-| [`01_ingest_wb_education`](orchestration/flows/01_ingest_wb_education.yaml) | Appels API Banque mondiale (relances avec backoff) → Parquet → upload GCS → `LoadFromGcs` → table raw partitionnée | Tous les jours à 06h00 |
+| [`01_ingest_wb_education`](orchestration/flows/01_ingest_wb_education.yaml) | Appels API Banque mondiale (relances avec backoff) → Parquet → upload GCS → `LoadFromGcs` → table raw partitionnée | Trigger défini (tous les jours à 06h00), désactivé par défaut |
 | [`02_dbt_transform`](orchestration/flows/02_dbt_transform.yaml) | `dbt deps` + `dbt build` (run + tests) dans un conteneur | À la demande / via le flow 03 |
-| [`03_pipeline_e2e`](orchestration/flows/03_pipeline_e2e.yaml) | Orchestration de bout en bout : sous-flows 01 → 02 | Chaque lundi à 07h00 |
+| [`03_pipeline_e2e`](orchestration/flows/03_pipeline_e2e.yaml) | Orchestration de bout en bout : sous-flows 01 → 02 | Trigger défini (chaque lundi à 07h00), désactivé par défaut |
+
+> **Planification :** les triggers `Schedule` sont déclarés dans les flows avec `disabled: true`, pour ne pas consommer de ressources GCP en dehors des démonstrations. Les flows se lancent à la demande depuis l'interface Kestra (**Execute**). Pour activer la planification, passer `disabled` à `false` dans le flow concerné.
 
 **Robustesse :**
 - **Idempotence :** chaque exécution écrase l'objet GCS et recharge BigQuery en `WRITE_TRUNCATE`. Relancer le pipeline donne toujours le même état final, sans doublons.
@@ -401,7 +403,7 @@ Code source : [`dashboard/app.py`](dashboard/app.py) (Streamlit + Plotly).
 | **Onglet Synthèse** | Tableau de bord | Sur les 15 indicateurs, le pays focus fait-il mieux ou moins bien que l'Afrique subsaharienne, le Monde et la médiane des pairs ? |
 | **Onglet Évolution** | Temporelle (courbes) | Comment l'indicateur choisi évolue-t-il pour la RDC, ses pairs et les références ? (repère : gratuité du primaire, 2019) |
 | **Onglet Niveaux d'enseignement** | Catégorielle (barres groupées) | À quel niveau (préprimaire → supérieur) les élèves décrochent-ils ? Ratios de passage primaire → secondaire → supérieur |
-| **Onglet Classement et carte** | Catégorielle (barres horizontales) + carte | Où se classe la RDC parmi ses pairs, et dans toute l'Afrique ? |
+| **Onglet Classement et carte** | Catégorielle (barres horizontales) + carte | Où se classe la RDC parmi ses pairs, et parmi les 39 pays africains du référentiel ? |
 | **Onglet Données** | Couverture + export | Quelles années sont réellement publiées par indicateur ? Export CSV des données filtrées |
 
 **Filtres interactifs (barre latérale) :** pays africains comparés, pays focus, période (curseur d'années), affichage des références (Afrique subsaharienne, Monde) ; dans les onglets, indicateur et année de référence. Chaque pays garde la même couleur dans tous les graphiques.
@@ -594,7 +596,7 @@ cd terraform && terraform destroy
 
 ### CI/CD — GitHub Actions
 
-Le workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) se déclenche à chaque *push* et *pull request*. Il installe `dbt-bigquery`, résout les dépendances (`dbt deps`) et valide le projet (`dbt parse`). Un modèle cassé est donc détecté avant la fusion.
+Le workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) se déclenche à chaque *push* et *pull request*. Il installe `dbt-bigquery`, résout les dépendances (`dbt deps`) et valide le projet (`dbt parse`). Un modèle cassé (SQL Jinja invalide, référence inexistante, YAML incorrect) est donc détecté avant la fusion. La CI ne se connecte pas à BigQuery : les 38 tests de données s'exécutent avec `dbt build`, lancé par Kestra (flow 02) ou en local.
 
 ---
 
